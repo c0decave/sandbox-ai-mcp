@@ -42,7 +42,8 @@ entry is invalid, or when digests are pending (unless ``--allow-pending``). With
 accepted unchanged and every pending entry to be refused for its missing digest.
 ``--sandbox-ai DIR`` does the same with sandbox-ai's own reader (``sandbox/mcp.py``:
 ``read_catalog``, ``definition_from_entry``, ``validated_image``, and ``mcp_rootfs.validated``
-for rootfs.json; its ``tor_support`` for every entry's "tor", and the "pid1" of a pinned entry's definition),
+for rootfs.json; its ``tor_support`` for every entry's "tor", and the "pid1" of a pinned entry's definition; its
+``checked_own_rules`` for an entry's "rules"),
 so an entry this repository writes and an entry ``sandbox-ai mcp add`` accepts are the same thing. Nothing is
 pulled or fetched by either check. Standard library only.
 """
@@ -91,7 +92,7 @@ _HOST = re.compile(r"^[A-Za-z0-9.-]{1,253}:[0-9]{1,5}$")
 
 ENTRY_KEYS = ("id", "name", "title", "description", "category", "tags", "repository", "page",
               "license", "kind", "image", "tag", "digest", "args", "env", "mounts", "network",
-              "hosts", "notes", "pid1", "tmp_exec", "tor")
+              "hosts", "notes", "pid1", "tmp_exec", "tor", "endpoint", "rules")
 REQUIRED_KEYS = ("id", "name", "title", "description", "category", "repository", "license",
                  "kind", "image", "tag", "network")
 #: Keys of a mount and of an environment variable. sandbox-ai reads "target" and "required" of a
@@ -109,6 +110,21 @@ PID1_VALUES = ("server",)
 TOR_SUPPORT = ("yes", "limited", "no")
 TOR_KEYS = ("support", "note")
 MAX_TOR_NOTE = 600
+#: Two more of sandbox-ai's own keys, for an ENDPOINT ENTRY - a server that runs outside sandbox-ai's containers, on a
+#: machine of yours, reached by sandbox-ai's relay at its address (x64dbg's plugin in your Windows VM): its image only
+#: carries files for that machine. "endpoint": {"where": "loopback" (this host) | "lan" (a private address of a
+#: machine of yours), "port", "path", "token_secret" (the sandbox-ai secret the relay sends as a Bearer token),
+#: "files": [{"path" (in the image), "for" (where it goes), "sha256" (from CI: digests.json "files", never written by
+#: hand)}]}; such an entry has network none, no folders and no variables. "rules": the relay's rules for its tools by
+#: default (a sandbox-ai ruleset: version 1, "mcp" and "untrusted", each naming this server), signed with the catalog;
+#: sandbox-ai checks them with its own rules reader (--sandbox-ai).
+ENDPOINT_KEYS = ("where", "port", "path", "token_secret", "files")
+ENDPOINT_FILE_KEYS = ("path", "for", "sha256")
+ENDPOINT_WHERE = ("loopback", "lan")
+RULES_KEYS = ("version", "description", "mcp", "untrusted")
+MAX_RULES = 200
+_ENDPOINT_PATH = re.compile(r"^/[A-Za-z0-9._~/-]{0,200}$")
+_SHA256 = re.compile(r"^[0-9a-f]{64}$")
 #: sandbox-ai refuses a rootfs archive larger than this (sandbox/mcp_rootfs.py ROOTFS_LIMIT).
 ROOTFS_LIMIT = 2 << 30
 
@@ -228,6 +244,59 @@ def validate_entry(entry, *, where: str = "entry") -> None:
                              f"without noexec) or left out, not {entry['tmp_exec']!r}")
     if "tor" in entry:
         _tor(entry, where)
+    if "endpoint" in entry:
+        _endpoint(entry, where)
+    if "rules" in entry:
+        _rules(entry, where)
+
+
+def _endpoint(entry: dict, where: str) -> None:
+    """CatalogProblem unless the entry's "endpoint" is what sandbox-ai's endpoint entries read (ENDPOINT_KEYS)."""
+    endpoint = entry["endpoint"]
+    if not isinstance(endpoint, dict) or set(endpoint) - set(ENDPOINT_KEYS):
+        raise CatalogProblem(f"{where}: endpoint must be {{{', '.join(ENDPOINT_KEYS)}}}")
+    if endpoint.get("where") not in ENDPOINT_WHERE:
+        raise CatalogProblem(f"{where}: endpoint where must be loopback or lan")
+    port = endpoint.get("port")
+    if isinstance(port, bool) or not isinstance(port, int) or not 0 < port < 65536:
+        raise CatalogProblem(f"{where}: endpoint port must be 1-65535")
+    if not isinstance(endpoint.get("path", "/"), str) or not _ENDPOINT_PATH.match(endpoint.get("path", "/")) \
+            or "/../" in endpoint.get("path", "/") + "/":
+        raise CatalogProblem(f"{where}: endpoint path must be a plain absolute path")
+    if "token_secret" in endpoint and not _ENV_NAME.match(str(endpoint["token_secret"])):
+        raise CatalogProblem(f"{where}: endpoint token_secret must be a secret's name (letters, digits, _)")
+    files = endpoint.get("files", [])
+    if not isinstance(files, list) or len(files) > 8:
+        raise CatalogProblem(f"{where}: endpoint files must be a list of at most 8 files")
+    seen = set()
+    for item in files:
+        if not isinstance(item, dict) or set(item) - set(ENDPOINT_FILE_KEYS) or \
+                not isinstance(item.get("path"), str) or not _TARGET.match(item["path"]) or \
+                not item["path"].startswith("/opt/") or item["path"] in seen:
+            raise CatalogProblem(f"{where}: an endpoint file is {{path (under /opt, once), for, sha256}}")
+        seen.add(item["path"])
+        _text(item, "for", MAX_SHORT, f"{where}: endpoint file {item['path']}", required=True)
+        if "sha256" in item and not (isinstance(item["sha256"], str) and _SHA256.match(item["sha256"])):
+            raise CatalogProblem(f"{where}: endpoint file {item['path']}: sha256 must be 64 hex digits")
+    if entry["network"] != "none" or entry.get("mounts") or entry.get("env") or entry.get("hosts"):
+        raise CatalogProblem(f"{where}: an endpoint entry runs no container: network none, no mounts, env or hosts")
+
+
+def _rules(entry: dict, where: str) -> None:
+    """CatalogProblem unless the entry's "rules" has a ruleset's shape and names only this server (sandbox-ai's own
+    reader checks every rule: --sandbox-ai)."""
+    rules = entry["rules"]
+    if not isinstance(rules, dict) or set(rules) - set(RULES_KEYS) or rules.get("version") != 1:
+        raise CatalogProblem(f"{where}: rules must be a ruleset {{version: 1, description, mcp, untrusted}}")
+    _text(rules, "description", MAX_DESCRIPTION, f"{where}: rules")
+    for section in ("mcp", "untrusted"):
+        items = rules.get(section, [])
+        if not isinstance(items, list) or len(items) > MAX_RULES or not all(isinstance(i, dict) for i in items):
+            raise CatalogProblem(f"{where}: rules {section} must be a list of at most {MAX_RULES} objects")
+        for item in items:
+            if item.get("server") != entry["name"]:
+                raise CatalogProblem(f"{where}: rules {section} {item.get('id')!r} must name the server "
+                                     f"{entry['name']} (\"server\"), no other")
 
 
 def _tor(entry: dict, where: str) -> None:
@@ -261,6 +330,10 @@ def load_servers(root: Path = ROOT) -> list[dict]:
             raise CatalogProblem(f"{where}: not valid JSON ({exc})") from None
         if isinstance(entry, dict) and "digest" in entry:
             raise CatalogProblem(f"{where}: a digest belongs in digests.json, not in server.json")
+        if isinstance(entry, dict) and isinstance(entry.get("endpoint"), dict) and any(
+                isinstance(item, dict) and "sha256" in item for item in entry["endpoint"].get("files") or []):
+            raise CatalogProblem(f"{where}: an endpoint file's sha256 comes from CI (digests.json files), not from "
+                                 "server.json")
         validate_entry(entry, where=where)
         if "tor" not in entry:
             raise CatalogProblem(f'{where}: {entry["name"]}: tor is missing - how the server fares behind a Tor '
@@ -310,6 +383,47 @@ def read_ci_digests(paths: list[Path]) -> dict[str, str]:
             raise CatalogProblem(f"{file.name}: two different digests for {name}")
         out[name] = digest
     return out
+
+
+def read_ci_files(paths: list[Path]) -> dict[str, dict]:
+    """``files-<name>.json`` files of the build workflow (scripts/endpoint_files.py: ``{"name", "image", "digest",
+    "files": {PATH: SHA-256}}``), given as files or folders: {name: {"digest", "files"}}."""
+    found: list[Path] = []
+    for path in paths:
+        found.extend(sorted(path.rglob("files-*.json")) if path.is_dir() else [])
+    out: dict[str, dict] = {}
+    for file in found:
+        data = json.loads(file.read_text(encoding="utf-8"))
+        name = data.get("name") if isinstance(data, dict) else None
+        if not isinstance(name, str) or not _SERVER_NAME.match(name) or data.get("image") != IMAGE_PREFIX + name:
+            raise CatalogProblem(f"{file.name}: no valid name or image")
+        if not isinstance(data.get("digest"), str) or not _DIGEST.match(data["digest"]):
+            raise CatalogProblem(f"{file.name}: {data.get('digest')!r} is not a sha256 digest")
+        files = data.get("files")
+        if not isinstance(files, dict) or not all(isinstance(k, str) and isinstance(v, str) and _SHA256.match(v)
+                                                  for k, v in files.items()):
+            raise CatalogProblem(f"{file.name}: files must map paths to SHA-256")
+        out[name] = {"digest": data["digest"], "files": dict(files)}
+    return out
+
+
+def with_files(entry: dict, digest: str | None, files: dict) -> dict:
+    """ENTRY with the SHA-256 of each of its endpoint files (FILES: {name: {"digest", "files"}}) when its image is
+    pinned (DIGEST): the hashes CI took out of that very image; a pinned entry without them is a CatalogProblem."""
+    endpoint = entry.get("endpoint")
+    if not digest or not isinstance(endpoint, dict) or not endpoint.get("files"):
+        return entry
+    known = files.get(entry["name"]) or {}
+    if known.get("digest") != digest:
+        raise CatalogProblem(f"{entry['name']}: no SHA-256 of its endpoint files for the image {digest} "
+                             f"(files-{entry['name']}.json of the CI run that pushed it)")
+    listed = []
+    for item in endpoint["files"]:
+        sha = known["files"].get(item["path"])
+        if not sha:
+            raise CatalogProblem(f"{entry['name']}: CI recorded no SHA-256 of {item['path']}")
+        listed.append({**item, "sha256": sha})
+    return {**entry, "endpoint": {**endpoint, "files": listed}}
 
 
 RELEASES = "https://github.com/c0decave/sandbox-ai-mcp/releases/download/"
@@ -404,14 +518,14 @@ def build_rootfs(servers: list[dict], digests: dict, rootfs: dict, root: Path | 
     return document
 
 
-def build_catalog(servers: list[dict], digests: dict[str, str | None]) -> dict:
+def build_catalog(servers: list[dict], digests: dict[str, str | None], files: dict | None = None) -> dict:
     unknown = sorted(set(digests) - {s["name"] for s in servers})
     if unknown:
         raise CatalogProblem(f"digests for servers that do not exist: {', '.join(unknown)}")
     entries, pending = [], []
     for server in servers:
         digest = digests.get(server["name"])
-        source = {**server, "digest": digest} if digest else server
+        source = with_files({**server, "digest": digest} if digest else server, digest, files or {})
         entry = {k: source[k] for k in ENTRY_KEYS if k in source}  # axross's key order
         if not digest:
             pending.append(server["name"])
@@ -509,6 +623,11 @@ def sandbox_ai_check(catalog_path: Path, catalog: dict, rootfs: dict, sandbox_ai
                 if tuple(mcp.tor_support(None, got)) != wanted:
                     problems.append(f"sandbox-ai reads how {name} fares behind Tor as {mcp.tor_support(None, got)}, "
                                     f"not {wanted}")
+            if "rules" in entry and hasattr(mcp, "checked_own_rules"):  # (a checkout before x64dbg: not read there)
+                try:
+                    mcp.checked_own_rules(entry["rules"], name)
+                except ValueError as exc:
+                    problems.append(f"sandbox-ai refuses the rules of {name}: {exc}")
             mounts = [f"{mount['target']}={folder}:ro" for mount in entry.get("mounts", [])]
             env = [var["name"] for var in entry.get("env", [])]
             network = "full" if entry["network"] in ("full", "allowlist") else None
@@ -592,11 +711,13 @@ def main(argv=None) -> int:
         digests = load_digests(digests_path)
         stored = json.loads(digests_path.read_text(encoding="utf-8"))
         rootfs = dict(stored.get("rootfs") or {})
+        files = dict(stored.get("files") or {})
         if opts.only and not opts.ci_digests:
             raise CatalogProblem("--only needs --ci-digests")
         if opts.ci_digests:
             new = read_ci_digests(opts.ci_digests)
             new_rootfs = read_ci_rootfs(opts.ci_digests)
+            new_files = read_ci_files(opts.ci_digests)
             if opts.only:
                 only = set(opts.only)
                 unknown = sorted(only - {s["name"] for s in servers})
@@ -607,20 +728,26 @@ def main(argv=None) -> int:
                     raise CatalogProblem(f"--only: the CI run has no digest for {', '.join(without)}")
                 new = {name: digest for name, digest in new.items() if name in only}
                 new_rootfs = {name: meta for name, meta in new_rootfs.items() if name in only}
+                new_files = {name: meta for name, meta in new_files.items() if name in only}
                 for server in servers:  # left out: pending, not an older digest this run does not vouch for
                     if server["name"] not in only:
                         digests[server["name"]] = None
                         rootfs.pop(server["name"], None)
+                        files.pop(server["name"], None)
             digests.update(new)
             rootfs = {name: meta for name, meta in rootfs.items() if name not in new}  # a new image, a new rootfs
             rootfs.update(new_rootfs)
+            files = {name: meta for name, meta in files.items() if name not in new}  # a new image, new files
+            files.update({name: meta for name, meta in new_files.items() if new.get(name) == meta["digest"]})
             if opts.write_digests:
                 stored["images"] = {s["name"]: digests.get(s["name"]) for s in servers}
                 stored["rootfs"] = rootfs
+                if files:
+                    stored["files"] = files
                 digests_path.write_text(json.dumps(stored, indent=2) + "\n", encoding="utf-8")
         for server in servers:
             digests.setdefault(server["name"], None)
-        catalog = build_catalog(servers, digests)
+        catalog = build_catalog(servers, digests, files)
         rootfs_document = build_rootfs(servers, digests, rootfs, root)
     except (CatalogProblem, OSError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)

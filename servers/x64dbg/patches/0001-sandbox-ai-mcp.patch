@@ -1,0 +1,189 @@
+diff --git a/build.zig b/build.zig
+--- a/build.zig
++++ b/build.zig
+@@ -12,7 +12,6 @@
+             .abi = .gnu,
+         }),
+         .optimize = optimize,
+-        .single_threaded = true,
+     });
+     x32_mod.linkSystemLibrary("kernel32", .{});
+     x32_mod.linkSystemLibrary("ws2_32", .{});
+@@ -40,7 +39,6 @@
+             .abi = .gnu,
+         }),
+         .optimize = optimize,
+-        .single_threaded = true,
+     });
+     x64_mod.linkSystemLibrary("kernel32", .{});
+     x64_mod.linkSystemLibrary("ws2_32", .{});
+diff --git a/src/core/mcp_server.zig b/src/core/mcp_server.zig
+--- a/src/core/mcp_server.zig
++++ b/src/core/mcp_server.zig
+@@ -56,31 +56,52 @@
+     }
+ }
+ 
+-fn parseIpAddr(ip: []const u8) u32 {
+-    if (ip.len == 0) return 0; // INADDR_ANY
+-    // "0.0.0.0" -> INADDR_ANY
++// sandbox-ai-mcp: null for anything but a dotted IPv4 address (four numbers 0-255 of one to three digits). Upstream
++// returned 0 - INADDR_ANY, every interface - for a mistyped address ("localhost", "192.168.56.1 ", "1.2.3"), and
++// its number could overflow; now the server does not start and says why. "0.0.0.0" still means every interface:
++// written so, it is the human's choice.
++fn parseIpAddr(ip: []const u8) ?u32 {
+     if (std.mem.eql(u8, ip, "0.0.0.0")) return 0;
+ 
+     var octets: [4]u8 = .{ 0, 0, 0, 0 };
+     var octet_idx: usize = 0;
+     var val: u32 = 0;
++    var digits: usize = 0;
+     for (ip) |c| {
+         if (c == '.') {
+-            if (octet_idx >= 3 or val > 255) return 0;
++            if (octet_idx >= 3 or digits == 0) return null;
+             octets[octet_idx] = @intCast(val);
+             octet_idx += 1;
+             val = 0;
++            digits = 0;
+         } else if (c >= '0' and c <= '9') {
++            digits += 1;
++            if (digits > 3) return null;
+             val = val * 10 + (c - '0');
++            if (val > 255) return null;
+         } else {
+-            return 0;
++            return null;
+         }
+     }
+-    if (octet_idx != 3 or val > 255) return 0;
++    if (octet_idx != 3 or digits == 0) return null;
+     octets[3] = @intCast(val);
+     return @bitCast(octets);
+ }
+ 
++// sandbox-ai-mcp: the token compared in constant time (upstream: std.mem.eql, which stops at the first difference).
++// The time depends only on the lengths, never on which bytes match.
++fn tokenMatches(given: []const u8) bool {
++    if (auth_token_len == 0) return false;
++    var diff: usize = given.len ^ auth_token_len;
++    var i: usize = 0;
++    while (i < auth_token.len) : (i += 1) {
++        const a: u8 = if (i < given.len) given[i] else 0;
++        const b: u8 = if (i < auth_token_len) auth_token[i] else 0;
++        diff |= @as(usize, a ^ b);
++    }
++    return diff == 0;
++}
++
+ // ── Pending events queue (for HTTP clients that can't receive SSE) ──
+ const MAX_PENDING_EVENTS = 16;
+ const MAX_EVENT_LEN = 128;
+@@ -341,6 +362,12 @@
+ }
+ 
+ fn serverLoop() void {
++    const bind_addr = parseIpAddr(server_ip[0..server_ip_len]) orelse {
++        server_running = false;
++        bridge.logPuts("[x64dbg-MCP Server] The IP address of the configuration is not an IPv4 address: the server does not start (this build never falls back to every interface). Plugins, Configure MCP Server, IP Address.\x00");
++        return;
++    };
++
+     var wsa_data: ws2.WSADATA = undefined;
+     if (ws2.WSAStartup(0x0202, &wsa_data) != 0) {
+         server_running = false;
+@@ -368,7 +395,7 @@
+     var addr: ws2.sockaddr.in = .{
+         .family = ws2.AF.INET,
+         .port = ws2.htons(server_port),
+-        .addr = parseIpAddr(server_ip[0..server_ip_len]),
++        .addr = bind_addr,
+     };
+ 
+     if (ws2.bind(sock, @ptrCast(&addr), @sizeOf(ws2.sockaddr.in)) != 0) {
+@@ -456,10 +483,7 @@
+         var authorized = false;
+         if (tok) |t| {
+             if (t.len > 7 and std.mem.eql(u8, t[0..7], "Bearer ")) {
+-                const bearer = t[7..];
+-                if (auth_token_len > 0 and bearer.len == auth_token_len and std.mem.eql(u8, bearer, auth_token[0..auth_token_len])) {
+-                    authorized = true;
+-                }
++                if (tokenMatches(t[7..])) authorized = true;
+             }
+         }
+         if (!authorized) {
+@@ -565,6 +589,10 @@
+     var buf: [131072]u8 = undefined;
+     var w = JsonWriter.init(&buf);
+     buildToolsCallResult(&w, root);
++    if (w.overflow) {
++        sendJsonRpcError(sock, id, -32603, "Result too large - response buffer overflow");
++        return;
++    }
+     const result_str = w.slice();
+     if (std.mem.startsWith(u8, result_str, "{\"error\":")) {
+         sendJsonRpcError(sock, id, -32602, result_str);
+diff --git a/src/mcp/json.zig b/src/mcp/json.zig
+--- a/src/mcp/json.zig
++++ b/src/mcp/json.zig
+@@ -7,13 +7,17 @@
+ pub const JsonWriter = struct {
+     buf: []u8,
+     pos: usize = 0,
++    overflow: bool = false,
+ 
+     pub fn init(buf: []u8) JsonWriter {
+-        return .{ .buf = buf, .pos = 0 };
++        return .{ .buf = buf, .pos = 0, .overflow = false };
+     }
+ 
+     pub fn raw(self: *JsonWriter, s: []const u8) void {
+-        if (self.pos + s.len > self.buf.len) return;
++        if (self.pos + s.len > self.buf.len) {
++            self.overflow = true;
++            return;
++        }
+         @memcpy(self.buf[self.pos..][0..s.len], s);
+         self.pos += s.len;
+     }
+@@ -78,10 +82,17 @@
+                 '\n' => self.raw("\\n"),
+                 '\r' => self.raw("\\r"),
+                 '\t' => self.raw("\\t"),
++                0x00...0x08, 0x0B, 0x0C, 0x0E...0x1F => {
++                    var esc: [6]u8 = undefined;
++                    const hex = std.fmt.bufPrint(&esc, "\\u{x:0>4}", .{c}) catch return;
++                    self.raw(hex);
++                },
+                 else => {
+                     if (self.pos < self.buf.len) {
+                         self.buf[self.pos] = c;
+                         self.pos += 1;
++                    } else {
++                        self.overflow = true;
+                     }
+                 },
+             }
+@@ -176,6 +187,21 @@
+     try std.testing.expectEqualStrings("\"a\\\"b\\\\c\\nd\\re\\tf\"", w.slice());
+ }
+ 
++test "JsonWriter escapes the other control characters as \\u00XX (sandbox-ai-mcp)" {
++    var buf: [256]u8 = undefined;
++    var w = JsonWriter.init(&buf);
++    w.writeString("a\x01b\x08c\x0cd\x1fe\x00");
++    try std.testing.expectEqualStrings("\"a\\u0001b\\u0008c\\u000cd\\u001fe\\u0000\"", w.slice());
++    try std.testing.expect(!w.overflow);
++}
++
++test "JsonWriter says when the buffer was too small (sandbox-ai-mcp)" {
++    var buf: [4]u8 = undefined;
++    var w = JsonWriter.init(&buf);
++    w.writeString("hello");
++    try std.testing.expect(w.overflow);
++}
++
+ test "JsonWriter writes null and raw fields" {
+     var buf: [256]u8 = undefined;
+     var w = JsonWriter.init(&buf);

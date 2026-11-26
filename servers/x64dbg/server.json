@@ -1,0 +1,716 @@
+{
+  "id": "mcp:x64dbg",
+  "name": "x64dbg",
+  "title": "x64dbg (Windows debugger, in a VM of yours)",
+  "description": "The Windows debugger x64dbg as an MCP server through duty1g/x64dbg-mcp-server 1.7 (MIT), a native x64dbg plugin with the MCP server built in, built here from the reviewed source with our patch (Zig 0.14.1, ReleaseSafe; the prebuilt upstream zips are never used): load a binary, run, step, breakpoints (software, hardware, memory, conditional), registers, memory read and write, disassembly, modules, imports and exports, strings, patterns, references, threads, PEB, SEH, patches. x64dbg runs on Windows: in a Windows VM you can throw away, without your network - never on your own desktop (debugging runs the sample). sandbox-ai reaches the plugin at its address in that VM through its relay, with the token as a sandbox-ai secret and its own rules; this image only carries the plugin files (.dp64 and .dp32) and is not run.",
+  "category": "Analysis: Files",
+  "tags": [
+    "x64dbg",
+    "debugger",
+    "windows",
+    "reverse-engineering",
+    "malware",
+    "pe"
+  ],
+  "repository": "https://github.com/c0decave/sandbox-ai-mcp/tree/main/servers/x64dbg",
+  "page": "https://github.com/duty1g/x64dbg-mcp-server",
+  "license": "MIT (duty1g/x64dbg-mcp-server; server.py and the patch, sandbox-ai-mcp); x64dbg itself: GPL-3.0 (yours, not in the image)",
+  "kind": "oci",
+  "image": "ghcr.io/c0decave/sandbox-ai-mcp-x64dbg",
+  "tag": "latest",
+  "network": "none",
+  "notes": "Use sandbox-ai mcp add x64dbg --endpoint http://ADDRESS:9094/ (the VM's host-only address; 9095 for x32dbg) after sandbox-ai secrets set X64DBG_TOKEN (the plugin's token). sandbox-ai mcp endpoint x64dbg files writes the plugin files and shows their SHA-256 and the steps in the VM: copy the .dp64 into x64dbg's x64\\plugins (the .dp32 into x32\\plugins), set Plugins, Configure MCP Server, IP Address to the VM's host-only address - not 0.0.0.0 -, copy the token. The relay asks before starting programs, attaching, any x64dbg command (ExecuteDebuggerCommand), breakpoint commands and conditions and file writes - every call; patches and register writes once per run; reading, running and stepping run unasked. What x64dbg returns comes from the sample: untrusted, the run is tainted.",
+  "tor": {
+    "support": "yes",
+    "note": "The image runs nothing and reaches nothing; the relay reaches the plugin in your VM on its host-only network, never through Tor."
+  },
+  "endpoint": {
+    "where": "lan",
+    "port": 9094,
+    "path": "/",
+    "token_secret": "X64DBG_TOKEN",
+    "files": [
+      {
+        "path": "/opt/x64dbg-mcp/x64dbg-MCP-Server.dp64",
+        "for": "x64dbg (64-bit): its x64\\plugins folder"
+      },
+      {
+        "path": "/opt/x64dbg-mcp/x64dbg-MCP-Server.dp32",
+        "for": "x32dbg (32-bit): its x32\\plugins folder"
+      }
+    ]
+  },
+  "rules": {
+    "version": 1,
+    "description": "x64dbg's own rules (sandbox-ai's relay, in front of the plugin in your Windows VM): reading and the debugger's work - run, step, breakpoints - with plain arguments run unasked; patches, register writes and the session's end are asked; starting programs, attaching, any x64dbg command, breakpoint commands and conditions and file writes are asked for every call; everything x64dbg returns is untrusted (a sample's strings are the sample's).",
+    "mcp": [
+      {
+        "id": "x64dbg-read",
+        "server": "x64dbg",
+        "tool": [
+          "GetDebugState",
+          "GetCurrentAddress",
+          "GetAllRegisters",
+          "GetCallStack",
+          "ListModules",
+          "ListBreakpoints",
+          "GetMemoryMap",
+          "GetThreads",
+          "GetSEHChain",
+          "GetPEB",
+          "GetArguments",
+          "GetDumpableRegions",
+          "GetEventLog",
+          "ListCommandsByCategory",
+          "Echo",
+          "WaitForEvent",
+          "WaitForPause",
+          "GetImports",
+          "GetExports",
+          "GetFunctions",
+          "ListSymbols",
+          "SearchSymbols",
+          "FindPattern",
+          "GetStrings",
+          "GetPatches",
+          "ListBookmarks"
+        ],
+        "decision": "allow",
+        "priority": 50
+      },
+      {
+        "id": "x64dbg-read-at",
+        "server": "x64dbg",
+        "tool": [
+          "ReadMemory",
+          "FollowPointer",
+          "GetReferences"
+        ],
+        "decision": "allow",
+        "args": {
+          "address": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "string",
+                "pattern": "[0-9A-Za-z_.:@?$+*\\[\\]-]{1,256}"
+              }
+            ]
+          }
+        },
+        "priority": 50
+      },
+      {
+        "id": "x64dbg-read-at-opt",
+        "server": "x64dbg",
+        "tool": [
+          "Disassemble",
+          "DisassembleFunction"
+        ],
+        "decision": "allow",
+        "args": {
+          "address": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "string",
+                "pattern": "[0-9A-Za-z_.:@?$+*\\[\\]-]{1,256}"
+              }
+            ],
+            "optional": true
+          }
+        },
+        "priority": 50
+      },
+      {
+        "id": "x64dbg-read-module",
+        "server": "x64dbg",
+        "tool": [
+          "AnalyzeModule",
+          "DetectOEP"
+        ],
+        "decision": "allow",
+        "args": {
+          "module": {
+            "type": "string",
+            "pattern": "[0-9A-Za-z_.@$+-]{1,128}"
+          }
+        },
+        "priority": 50
+      },
+      {
+        "id": "x64dbg-eval",
+        "server": "x64dbg",
+        "tool": "EvalExpression",
+        "decision": "allow",
+        "args": {
+          "expression": {
+            "type": "string",
+            "pattern": "[0-9A-Za-z_.:@?$+*\\[\\]-]{1,256}"
+          }
+        },
+        "priority": 50
+      },
+      {
+        "id": "x64dbg-watch",
+        "server": "x64dbg",
+        "tool": "WatchExpressions",
+        "decision": "allow",
+        "args": {
+          "expressions": {
+            "type": "string",
+            "pattern": "[0-9A-Za-z_.:@?$+*\\[\\], -]{1,1000}"
+          }
+        },
+        "priority": 50
+      },
+      {
+        "id": "x64dbg-search",
+        "server": "x64dbg",
+        "tool": "SearchForStrings",
+        "decision": "allow",
+        "args": {
+          "searchText": {
+            "type": "string",
+            "pattern": "[^\"\\\\\\x00-\\x1f]{1,400}"
+          }
+        },
+        "priority": 50
+      },
+      {
+        "id": "x64dbg-read-expression",
+        "server": "x64dbg",
+        "tool": [
+          "ReadMemory",
+          "FollowPointer",
+          "GetReferences",
+          "Disassemble",
+          "DisassembleFunction",
+          "AnalyzeModule",
+          "DetectOEP",
+          "EvalExpression",
+          "WatchExpressions"
+        ],
+        "decision": "ask",
+        "priority": 60,
+        "reason": "x64dbg reads here, but its address or expression is evaluated by x64dbg, whose expression functions can change the debuggee (arg.set writes an argument, bpgoto moves the instruction pointer)"
+      },
+      {
+        "id": "x64dbg-search-quoted",
+        "server": "x64dbg",
+        "tool": "SearchForStrings",
+        "decision": "ask",
+        "priority": 60,
+        "reason": "an argument holds what x64dbg's command line reads as another command (;), a quote or a comma: the call could run any x64dbg command",
+        "once": true
+      },
+      {
+        "id": "x64dbg-run",
+        "server": "x64dbg",
+        "tool": [
+          "run",
+          "StepInto",
+          "StepOver",
+          "StepOut",
+          "PauseDebug",
+          "TraceInto",
+          "TraceOver",
+          "SwitchThread",
+          "SuspendThread",
+          "ResumeThread",
+          "ClearEventLog",
+          "SaveDatabase",
+          "DeleteAllBreakpoints"
+        ],
+        "decision": "allow",
+        "priority": 50
+      },
+      {
+        "id": "x64dbg-run-to",
+        "server": "x64dbg",
+        "tool": "RunToAddress",
+        "decision": "allow",
+        "args": {
+          "address": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "string",
+                "pattern": "[0-9A-Za-z_.:@?$+*\\[\\]-]{1,256}"
+              }
+            ]
+          }
+        },
+        "priority": 50
+      },
+      {
+        "id": "x64dbg-breakpoint",
+        "server": "x64dbg",
+        "tool": [
+          "SetBreakpoint",
+          "DeleteBreakpoint"
+        ],
+        "decision": "allow",
+        "args": {
+          "target": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "string",
+                "pattern": "[0-9A-Za-z_.:@?$+*\\[\\]-]{1,256}"
+              }
+            ]
+          }
+        },
+        "priority": 50
+      },
+      {
+        "id": "x64dbg-breakpoint-at",
+        "server": "x64dbg",
+        "tool": [
+          "EnableBreakpoint",
+          "DisableBreakpoint",
+          "ToggleBreakpoint",
+          "ResetHitCount",
+          "SetBookmark",
+          "DeleteBookmark"
+        ],
+        "decision": "allow",
+        "args": {
+          "address": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "string",
+                "pattern": "[0-9A-Za-z_.:@?$+*\\[\\]-]{1,256}"
+              }
+            ]
+          }
+        },
+        "priority": 50
+      },
+      {
+        "id": "x64dbg-breakpoint-hw",
+        "server": "x64dbg",
+        "tool": "SetHardwareBreakpoint",
+        "decision": "allow",
+        "args": {
+          "address": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "string",
+                "pattern": "[0-9A-Za-z_.:@?$+*\\[\\]-]{1,256}"
+              }
+            ]
+          },
+          "type": {
+            "enum": [
+              "r",
+              "w",
+              "x"
+            ],
+            "optional": true
+          },
+          "size": {
+            "enum": [
+              1,
+              2,
+              4,
+              8
+            ],
+            "optional": true
+          }
+        },
+        "priority": 50
+      },
+      {
+        "id": "x64dbg-breakpoint-mem",
+        "server": "x64dbg",
+        "tool": "SetMemoryBreakpoint",
+        "decision": "allow",
+        "args": {
+          "address": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "string",
+                "pattern": "[0-9A-Za-z_.:@?$+*\\[\\]-]{1,256}"
+              }
+            ]
+          },
+          "type": {
+            "enum": [
+              "r",
+              "w",
+              "x",
+              "a"
+            ],
+            "optional": true
+          },
+          "singleshoot": {
+            "type": "boolean",
+            "optional": true
+          }
+        },
+        "priority": 50
+      },
+      {
+        "id": "x64dbg-breakpoint-fast",
+        "server": "x64dbg",
+        "tool": "SetBreakpointFastResume",
+        "decision": "allow",
+        "args": {
+          "address": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "string",
+                "pattern": "[0-9A-Za-z_.:@?$+*\\[\\]-]{1,256}"
+              }
+            ]
+          },
+          "enable": {
+            "type": "boolean",
+            "optional": true
+          }
+        },
+        "priority": 50
+      },
+      {
+        "id": "x64dbg-exceptions",
+        "server": "x64dbg",
+        "tool": "SetExceptionBreakpoint",
+        "decision": "allow",
+        "args": {
+          "exceptionCode": {
+            "type": "string",
+            "pattern": "[0-9A-Fa-f]{1,8}"
+          },
+          "chance": {
+            "enum": [
+              1,
+              2,
+              3
+            ],
+            "optional": true
+          },
+          "action": {
+            "enum": [
+              "break",
+              "ignore"
+            ],
+            "optional": true
+          }
+        },
+        "priority": 50
+      },
+      {
+        "id": "x64dbg-exceptions-delete",
+        "server": "x64dbg",
+        "tool": "DeleteExceptionBreakpoint",
+        "decision": "allow",
+        "args": {
+          "exceptionCode": {
+            "type": "string",
+            "pattern": "[0-9A-Fa-f]{1,8}"
+          }
+        },
+        "priority": 50
+      },
+      {
+        "id": "x64dbg-analysis",
+        "server": "x64dbg",
+        "tool": "AnalyzeCode",
+        "decision": "allow",
+        "args": {
+          "address": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "string",
+                "pattern": "[0-9A-Za-z_.:@?$+*\\[\\]-]{1,256}"
+              }
+            ],
+            "optional": true
+          },
+          "type": {
+            "enum": [
+              "function",
+              "module",
+              "controlflow"
+            ],
+            "optional": true
+          }
+        },
+        "priority": 50
+      },
+      {
+        "id": "x64dbg-comment",
+        "server": "x64dbg",
+        "tool": "CommentOrLabelAtAddress",
+        "decision": "allow",
+        "args": {
+          "address": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "string",
+                "pattern": "[0-9A-Za-z_.:@?$+*\\[\\]-]{1,256}"
+              }
+            ]
+          },
+          "value": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "mode": {
+            "enum": [
+              "Comment",
+              "Label"
+            ],
+            "optional": true
+          }
+        },
+        "priority": 50
+      },
+      {
+        "id": "x64dbg-command-args",
+        "server": "x64dbg",
+        "tool": [
+          "RunToAddress",
+          "SetBreakpoint",
+          "DeleteBreakpoint",
+          "EnableBreakpoint",
+          "DisableBreakpoint",
+          "ToggleBreakpoint",
+          "ResetHitCount",
+          "SetBookmark",
+          "DeleteBookmark",
+          "SetHardwareBreakpoint",
+          "SetMemoryBreakpoint",
+          "SetBreakpointFastResume",
+          "SetExceptionBreakpoint",
+          "DeleteExceptionBreakpoint",
+          "AnalyzeCode"
+        ],
+        "decision": "ask",
+        "priority": 60,
+        "reason": "an argument holds what x64dbg's command line reads as another command (;), a quote or a comma: the call could run any x64dbg command",
+        "once": true
+      },
+      {
+        "id": "x64dbg-comment-expression",
+        "server": "x64dbg",
+        "tool": "CommentOrLabelAtAddress",
+        "decision": "ask",
+        "priority": 60,
+        "reason": "its address or expression is evaluated by x64dbg, whose expression functions can change the debuggee (arg.set writes an argument, bpgoto moves the instruction pointer)"
+      },
+      {
+        "id": "x64dbg-patch",
+        "server": "x64dbg",
+        "tool": [
+          "WriteMemToAddress",
+          "RestorePatches",
+          "AllocateMemory"
+        ],
+        "decision": "ask",
+        "priority": 70,
+        "reason": "changes the debuggee: writes its memory, restores the patches or allocates memory in it (AllocateMemory: x64dbg's alloc gives read-write-execute memory, whatever protection is asked)"
+      },
+      {
+        "id": "x64dbg-patch-free",
+        "server": "x64dbg",
+        "tool": "FreeMemory",
+        "decision": "ask",
+        "args": {
+          "address": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "string",
+                "pattern": "[0-9A-Za-z_.:@?$+*\\[\\]-]{1,256}"
+              }
+            ]
+          }
+        },
+        "priority": 70,
+        "reason": "frees memory of the debuggee"
+      },
+      {
+        "id": "x64dbg-patch-code",
+        "server": "x64dbg",
+        "tool": "Assemble",
+        "decision": "ask",
+        "args": {
+          "address": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "string",
+                "pattern": "[0-9A-Za-z_.:@?$+*\\[\\]-]{1,256}"
+              }
+            ]
+          },
+          "instruction": {
+            "type": "string",
+            "pattern": "[^;\"\\\\\\x00-\\x1f]{1,200}"
+          }
+        },
+        "priority": 70,
+        "reason": "assembles an instruction into the debuggee's code (a patch)"
+      },
+      {
+        "id": "x64dbg-patch-register",
+        "server": "x64dbg",
+        "tool": "SetRegister",
+        "decision": "ask",
+        "args": {
+          "register": {
+            "type": "string",
+            "pattern": "[A-Za-z][A-Za-z0-9]{0,15}"
+          },
+          "value": {
+            "type": "string",
+            "pattern": "[0-9A-Za-z_.:@?$+*\\[\\]-]{1,256}"
+          }
+        },
+        "priority": 70,
+        "reason": "sets a register of the debuggee"
+      },
+      {
+        "id": "x64dbg-patch-unsafe",
+        "server": "x64dbg",
+        "tool": [
+          "FreeMemory",
+          "Assemble",
+          "SetRegister"
+        ],
+        "decision": "ask",
+        "priority": 80,
+        "reason": "an argument holds what x64dbg's command line reads as another command (;), a quote or a comma: the call could run any x64dbg command",
+        "once": true
+      },
+      {
+        "id": "x64dbg-session",
+        "server": "x64dbg",
+        "tool": [
+          "RestartDebug",
+          "StopDebug"
+        ],
+        "decision": "ask",
+        "priority": 70,
+        "reason": "restarts or ends the debug session (the debuggee runs again from its start, or is killed)"
+      },
+      {
+        "id": "x64dbg-load",
+        "server": "x64dbg",
+        "tool": "LoadBinary",
+        "decision": "ask",
+        "priority": 40,
+        "reason": "starts the program at filePath on your Windows VM under the debugger: it runs there (every call asked)",
+        "once": true
+      },
+      {
+        "id": "x64dbg-attach",
+        "server": "x64dbg",
+        "tool": "AttachProcess",
+        "decision": "ask",
+        "priority": 40,
+        "reason": "attaches the debugger to a running process of your Windows VM (every call asked)",
+        "once": true
+      },
+      {
+        "id": "x64dbg-command",
+        "server": "x64dbg",
+        "tool": "ExecuteDebuggerCommand",
+        "decision": "ask",
+        "priority": 40,
+        "reason": "ExecuteDebuggerCommand runs ANY x64dbg command - scripts, file writes, starting programs - on your Windows VM: read the command (every call asked)",
+        "once": true
+      },
+      {
+        "id": "x64dbg-breakpoint-command",
+        "server": "x64dbg",
+        "tool": "SetBreakpointCommand",
+        "decision": "ask",
+        "priority": 40,
+        "reason": "sets an x64dbg command that runs on every hit of the breakpoint - any command, as ExecuteDebuggerCommand (every call asked)",
+        "once": true
+      },
+      {
+        "id": "x64dbg-breakpoint-condition",
+        "server": "x64dbg",
+        "tool": "SetConditionalBreakpoint",
+        "decision": "ask",
+        "priority": 40,
+        "reason": "a breakpoint condition and log text are x64dbg expressions evaluated on every hit (they can change the debuggee), written into a command line (every call asked)",
+        "once": true
+      },
+      {
+        "id": "x64dbg-dump",
+        "server": "x64dbg",
+        "tool": [
+          "DumpMemory",
+          "DumpModule"
+        ],
+        "decision": "ask",
+        "priority": 40,
+        "reason": "writes a file at filePath on your Windows VM (every call asked)",
+        "once": true
+      },
+      {
+        "id": "x64dbg-rest",
+        "server": "x64dbg",
+        "tool": "*",
+        "decision": "ask",
+        "priority": 1000,
+        "reason": "a tool of x64dbg's plugin that sandbox-ai's rules do not name (a newer plugin's): asked"
+      }
+    ],
+    "untrusted": [
+      {
+        "id": "x64dbg-results",
+        "server": "x64dbg",
+        "tool": "*"
+      }
+    ]
+  }
+}

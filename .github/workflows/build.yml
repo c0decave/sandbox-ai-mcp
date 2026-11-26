@@ -113,7 +113,7 @@ jobs:
                  filesystem, frida, ghidra, gitea, github, gowitness, grafana, imap, jadx, kubernetes, lsp-go,
                  lsp-python, maigret, markitdown, memory, onion-search, openosint, osint-mcp, osv, playwright,
                  radare2, reddit, searxng, sequential-thinking, shodan, signal, smali, tasks, telegram,
-                 telegram-user, terraform, time, web-fetch, whatsapp, whatweb, wikipedia, youtube,
+                 telegram-user, terraform, time, web-fetch, whatsapp, whatweb, wikipedia, x64dbg, youtube,
                  youtube-transcript, yt-dlp]   # candidates/ join once their pins are set
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -260,6 +260,62 @@ jobs:
             "${{ matrix.server }}" "${IMAGE}" "${DIGEST}" > "digest-${{ matrix.server }}.json"
           echo "${IMAGE}@${DIGEST}"
           echo "| ${{ matrix.server }} | \`${IMAGE}@${DIGEST}\` |" >> "$GITHUB_STEP_SUMMARY"
+
+      # An endpoint entry (servers/NAME/server.json "endpoint": x64dbg's plugin for your Windows VM) hands out files of
+      # its image: taken out of the pushed image, checked against the SHA-256 the image's build wrote beside each, and
+      # recorded (files-NAME.json: make_catalog.py puts the hashes into the entry). Other servers: nothing to do.
+      - name: Endpoint files of the pushed image (their SHA-256 for the catalog entry)
+        id: files
+        if: github.event_name != 'pull_request'
+        env:
+          IMAGE: ${{ steps.tags.outputs.image }}@${{ steps.push.outputs.digest }}
+          SERVER: ${{ matrix.server }}
+        run: |
+          if [ -z "$(python3 scripts/endpoint_files.py --server "${SERVER}" --check-only | grep '^/')" ]; then
+            echo "${SERVER} hands out no files"; exit 0
+          fi
+          docker pull -q "${IMAGE}"
+          python3 scripts/endpoint_files.py --server "${SERVER}" --image "${IMAGE}" \
+            --report "files-${SERVER}.json" --out-dir "endpoint-files-${SERVER}"
+          echo "published=1" >> "$GITHUB_OUTPUT"
+          { echo "### ${SERVER}: the files it hands out"; echo '```'; cat "endpoint-files-${SERVER}/SHA256SUMS"; \
+            echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      # The same files as a release named after their hashes, for a human who takes them without sandbox-ai (sandbox-ai
+      # takes them out of the signed image and checks them against the entry's SHA-256).
+      - name: Publish the endpoint files (a release named after their hashes)
+        if: >-
+          github.event_name != 'pull_request' && steps.files.outputs.published == '1'
+          && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SERVER: ${{ matrix.server }}
+        run: |
+          sha=$(sha256sum "endpoint-files-${SERVER}/SHA256SUMS" | cut -c1-12)
+          tag="files-${SERVER}-${sha}"
+          if gh release view "$tag" >/dev/null 2>&1; then echo "$tag is there already"; exit 0; fi
+          gh release create "$tag" --title "$tag" --target "${GITHUB_SHA}" \
+            --notes "The files ${{ steps.tags.outputs.image }}@${{ steps.push.outputs.digest }} hands out (servers/${SERVER}/server.json endpoint files), built from the reviewed source; SHA256SUMS lists them." \
+            endpoint-files-${SERVER}/*
+
+      # x64dbg: our build against upstream's release zip of the pinned tag - the unpatched tag rebuilt as upstream builds
+      # it (ReleaseFast, ReleaseSafe, Debug; Zig 0.14.0 and 0.14.1: the compare stage) beside the plugin files of the zip.
+      # Report only (upstream does not say which Zig built its zip): the zip's files are hashed, never run.
+      - name: "x64dbg: our rebuild of the tag against upstream's release zip (report only)"
+        if: matrix.server == 'x64dbg'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          docker buildx build --target compare --load -t local/x64dbg-compare:ci servers/x64dbg
+          container=$(docker create local/x64dbg-compare:ci)
+          docker cp "${container}:/compare" x64dbg-compare
+          docker rm -f "${container}"
+          mkdir -p x64dbg-zip
+          gh release download v1.7 --repo duty1g/x64dbg-mcp-server --pattern 'x64dbg-MCP-Server-v1.7.zip' --dir x64dbg-zip
+          echo "7bcf4400cfd61b604234ad2f60e352851dc1f4cb648b63e8a6154499af37b735  x64dbg-zip/x64dbg-MCP-Server-v1.7.zip" \
+            | sha256sum -c -
+          python3 -I servers/x64dbg/compare_release.py x64dbg-zip/x64dbg-MCP-Server-v1.7.zip x64dbg-compare \
+            | tee -a "$GITHUB_STEP_SUMMARY"
 
       # --- as sandbox-ai runs it: Podman with its run line, Bubblewrap with the rootfs -----------------
       - name: sandbox-ai (its run lines)
@@ -414,6 +470,7 @@ jobs:
             smoke-${{ matrix.server }}-sandbox-ai-bwrap.json
             smoke-${{ matrix.server }}-sandbox-ai-podman-no-host-init.json
             maven-central-${{ matrix.server }}.json
+            files-${{ matrix.server }}.json
           if-no-files-found: warn
           overwrite: true   # a re-run of the job replaces its artifact
 

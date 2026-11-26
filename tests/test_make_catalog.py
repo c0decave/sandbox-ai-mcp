@@ -55,6 +55,17 @@ class Hub:
         path = folder / f"digest-{name}.json"
         path.write_text(json.dumps({"name": name, "image": image or mc.IMAGE_PREFIX + name,
                                     "digest": digest}))
+        files = [item["path"] for item in (self.server(name).get("endpoint") or {}).get("files") or []]
+        if files and image is None:  # an endpoint entry's image: the job records the files it hands out too
+            self.files_file(name, digest, {path: "e" * 64 for path in files})
+        return path
+
+    def files_file(self, name: str, digest: str, files: dict) -> Path:
+        folder = self.root / "ci"
+        folder.mkdir(exist_ok=True)
+        path = folder / f"files-{name}.json"
+        path.write_text(json.dumps({"name": name, "image": mc.IMAGE_PREFIX + name, "digest": digest,
+                                    "files": files}))
         return path
 
     def server(self, name: str) -> dict:
@@ -294,6 +305,75 @@ class MakeCatalogTest(unittest.TestCase):
         code, text = self.hub.run("--ci-digests", str(self.hub.root / "ci"), str(other))
         self.assertEqual(code, 1)
         self.assertIn("two different digests", text)
+
+    # -- endpoint entries (x64dbg's plugin for your Windows VM) ---------------------------
+
+    def test_a_pinned_endpoint_entry_gets_the_sha256_of_its_files_from_ci(self):
+        self.hub.ci_file("x64dbg", D1, image=mc.IMAGE_PREFIX + "x64dbg")  # (the digest alone)
+        self.hub.files_file("x64dbg", D1, {"/opt/x64dbg-mcp/x64dbg-MCP-Server.dp64": "a" * 64,
+                                           "/opt/x64dbg-mcp/x64dbg-MCP-Server.dp32": "b" * 64})
+        code, text = self.hub.run("--ci-digests", str(self.hub.root / "ci"), "--only", "x64dbg", "--write-digests")
+        self.assertEqual(code, 0, text)
+        entry = next(e for e in self.hub.catalog()["entries"] if e["name"] == "x64dbg")
+        self.assertEqual(entry["digest"], D1)
+        self.assertEqual([(f["path"], f["sha256"]) for f in entry["endpoint"]["files"]],
+                         [("/opt/x64dbg-mcp/x64dbg-MCP-Server.dp64", "a" * 64),
+                          ("/opt/x64dbg-mcp/x64dbg-MCP-Server.dp32", "b" * 64)])
+        self.assertEqual(entry["rules"]["mcp"][0]["server"], "x64dbg")
+        stored = json.loads((self.hub.root / "digests.json").read_text())
+        self.assertEqual(stored["files"]["x64dbg"]["digest"], D1)
+        code, text = self.hub.run("--check", "--allow-pending")  # the stored hashes make the same catalog again
+        self.assertEqual(code, 0, text)
+
+    def test_a_pinned_endpoint_entry_without_the_hashes_of_its_files_is_refused(self):
+        self.hub.ci_file("x64dbg", D1, image=mc.IMAGE_PREFIX + "x64dbg")
+        code, text = self.hub.run("--ci-digests", str(self.hub.root / "ci"), "--only", "x64dbg")
+        self.assertEqual(code, 1, text)
+        self.assertIn("no SHA-256 of its endpoint files", text)
+
+    def test_the_hashes_of_another_image_are_not_taken(self):
+        self.hub.ci_file("x64dbg", D1, image=mc.IMAGE_PREFIX + "x64dbg")
+        self.hub.files_file("x64dbg", D2, {"/opt/x64dbg-mcp/x64dbg-MCP-Server.dp64": "a" * 64,
+                                           "/opt/x64dbg-mcp/x64dbg-MCP-Server.dp32": "b" * 64})
+        code, text = self.hub.run("--ci-digests", str(self.hub.root / "ci"), "--only", "x64dbg")
+        self.assertEqual(code, 1, text)
+        self.assertIn(f"for the image {D1}", text)
+
+    def test_a_file_hash_in_server_json_is_refused(self):
+        entry = self.hub.server("x64dbg")
+        entry["endpoint"]["files"][0]["sha256"] = "a" * 64
+        self.hub.set_server("x64dbg", entry)
+        code, text = self.hub.run()
+        self.assertEqual(code, 1)
+        self.assertIn("comes from CI", text)
+
+    def test_an_endpoint_entry_runs_no_container(self):
+        for change, wanted in (({"network": "full"}, "runs no container"),
+                               ({"endpoint": {"where": "internet", "port": 9094}}, "loopback or lan"),
+                               ({"endpoint": {"where": "lan", "port": 0}}, "port must be 1-65535"),
+                               ({"endpoint": {"where": "lan", "port": 9094, "token_secret": "a b"}}, "token_secret"),
+                               ({"endpoint": {"where": "lan", "port": 9094, "files": [{"path": "/etc/passwd",
+                                                                                         "for": "x"}]}}, "under /opt"),
+                               ({"endpoint": {"where": "lan", "port": 9094, "url": "http://x"}}, "endpoint must be")):
+            with self.subTest(change=change):
+                self.hub.set_server("x64dbg", {**json.loads((HUB / "servers/x64dbg/server.json").read_text()),
+                                               **change})
+                code, text = self.hub.run()
+                self.assertEqual(code, 1)
+                self.assertIn(wanted, text)
+
+    def test_the_rules_of_an_entry_name_only_that_server(self):
+        entry = self.hub.server("x64dbg")
+        entry["rules"]["mcp"][0]["server"] = "*"
+        self.hub.set_server("x64dbg", entry)
+        code, text = self.hub.run()
+        self.assertEqual(code, 1)
+        self.assertIn("must name the server x64dbg", text)
+        entry["rules"] = {"version": 2, "mcp": []}
+        self.hub.set_server("x64dbg", entry)
+        code, text = self.hub.run()
+        self.assertEqual(code, 1)
+        self.assertIn("rules must be a ruleset", text)
 
 
 @unittest.skipUnless(os.environ.get("AXROSS_DIR"), "AXROSS_DIR (an axross checkout) not set")
