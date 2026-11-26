@@ -2150,6 +2150,17 @@ class WhatsApp(unittest.TestCase):
 
 
 @unittest.skipUnless(os.environ.get("SANDBOX_AI_CHECKOUT"), "SANDBOX_AI_CHECKOUT names a sandbox-ai checkout")
+def endpoint_files(digest):
+    """digests.json "files" for every endpoint entry (servers/NAME/server.json "endpoint" "files") pinned at DIGEST, as
+    a CI run records them (scripts/endpoint_files.py): made-up hashes."""
+    found = {}
+    for name in servers():
+        endpoint = read_json("servers", name, "server.json").get("endpoint") or {}
+        if endpoint.get("files"):
+            found[name] = {"digest": digest, "files": {item["path"]: "e" * 64 for item in endpoint["files"]}}
+    return found
+
+
 class SandboxAiAgrees(unittest.TestCase):
     """What this repository writes and what `sandbox-ai mcp add` accepts must be the same thing."""
 
@@ -2178,6 +2189,7 @@ class SandboxAiAgrees(unittest.TestCase):
         digests["images"] = {name: digest for name in digests["images"]}
         # The published rootfs archives were made from the real digests: none fits these made-up ones.
         digests["rootfs"] = {}
+        digests["files"] = endpoint_files(digest)  # (an endpoint entry's files: hashed by CI with its image)
         (root / "digests.json").write_text(json.dumps(digests, indent=2) + "\n")
         (root / "rootfs.json").write_text(json.dumps({"version": 1, "rootfs": {}}, indent=2) + "\n")
         self.assertEqual(make_catalog.main(["--root", str(root)]), 0)
@@ -2228,6 +2240,7 @@ class SandboxAiAgrees(unittest.TestCase):
         digests = json.loads((root / "digests.json").read_text())
         digests["images"] = {name: digest for name in digests["images"]}
         digests["rootfs"] = {}
+        digests["files"] = endpoint_files(digest)
         (root / "digests.json").write_text(json.dumps(digests, indent=2) + "\n")
         (root / "rootfs.json").write_text(json.dumps({"version": 1, "rootfs": {}}, indent=2) + "\n")
         self.assertEqual(make_catalog.main(["--root", str(root)]), 0)
