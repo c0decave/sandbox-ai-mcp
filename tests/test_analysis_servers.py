@@ -2149,7 +2149,6 @@ class WhatsApp(unittest.TestCase):
         self.assertIn("go mod download && go mod verify", self.dockerfile)
 
 
-@unittest.skipUnless(os.environ.get("SANDBOX_AI_CHECKOUT"), "SANDBOX_AI_CHECKOUT names a sandbox-ai checkout")
 def endpoint_files(digest):
     """digests.json "files" for every endpoint entry (servers/NAME/server.json "endpoint" "files") pinned at DIGEST, as
     a CI run records them (scripts/endpoint_files.py): made-up hashes."""
@@ -2161,6 +2160,7 @@ def endpoint_files(digest):
     return found
 
 
+@unittest.skipUnless(os.environ.get("SANDBOX_AI_CHECKOUT"), "SANDBOX_AI_CHECKOUT names a sandbox-ai checkout")
 class SandboxAiAgrees(unittest.TestCase):
     """What this repository writes and what `sandbox-ai mcp add` accepts must be the same thing."""
 
