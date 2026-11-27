@@ -274,6 +274,29 @@ class MakeCatalogTest(unittest.TestCase):
         self.assertEqual(code, 1, text)
         self.assertIn("targets goes with network full", text)
 
+    def test_an_own_target_entry_names_the_variables_that_hold_its_target(self):
+        """"targets": {"from": [{"variable", "form": url | host-port | host, ...}]} (sandbox-ai 0.2.23: what the human
+        gave there is proposed for release): frida, gitea, grafana and imap say where their target is; kubernetes
+        (a kubeconfig, a secret) and burp (the scope you test) name none; a variable the entry does not declare, an
+        unknown form or a port where it does not belong is refused."""
+        wanted = {"frida": ["FRIDA_DEVICE", "FRIDA_ADB_SERVER"], "gitea": ["GITEA_HOST"], "grafana": ["GRAFANA_URL"],
+                  "imap": ["IMAP_HOST"]}
+        for name in ("burp", "frida", "gitea", "grafana", "imap", "kubernetes"):
+            variables = [spec["variable"] for spec in self.hub.server(name)["targets"].get("from", [])]
+            self.assertEqual(variables, wanted.get(name, []), name)
+        self.assertEqual(self.hub.server("imap")["targets"]["from"][0]["port_by"],
+                         {"variable": "IMAP_TLS", "ports": {"starttls": 143}})
+        data = self.hub.server("gitea")
+        for spec, why in (({"variable": "NOPE", "form": "url"}, "not a variable of the entry"),
+                          ({"variable": "GITEA_HOST", "form": "dns"}, "form"),
+                          ({"variable": "GITEA_HOST", "form": "url", "port": 1}, "go with the form host"),
+                          ({"variable": "GITEA_HOST", "form": "host"}, "default port")):
+            with self.subTest(spec=spec):
+                self.hub.set_server("gitea", {**data, "targets": {**data["targets"], "from": [spec]}})
+                code, text = self.hub.run()
+                self.assertEqual(code, 1, text)
+                self.assertIn(why, text)
+
     # -- edge cases --------------------------------------------------------------------
 
     def test_upper_case_and_short_digests_are_refused(self):

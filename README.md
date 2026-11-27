@@ -186,7 +186,10 @@ sandbox-ai mcp add cfr --mount /work=~/jars:ro                   # JAR/class dec
 sandbox-ai mcp add smali --mount /work=~/apks:ro --mount /out=~/apk-work:rw   # smali, apktool, debug signing
 sandbox-ai mcp add frida --env FRIDA_DEVICE=192.168.1.33:27042 \
   --allow-tcp 192.168.1.33:27042 --mount /work=~/frida-scripts:ro --mount /out=~/frida-out:rw
-  # sandbox-ai 0.2.23 adds it with --network targets: only what you release (older: add --network full).
+  # sandbox-ai 0.2.23 adds it with --network targets: only what you release (older: add --network full);
+  # the address you give as FRIDA_DEVICE (or GITEA_HOST, GRAFANA_URL, IMAP_HOST for the others) is proposed for
+  # release - asked on a terminal, --allow-given takes it unasked. An entry says where its target is in
+  # "targets": {"from": [...]} (scripts/make_catalog.py checks it).
   # While it runs: sandbox-ai mcp allow frida --allow-tcp IP:PORT; what it was refused: sandbox-ai logs.
   # Frida against your device; --env FRIDA_WRITE=1 also allows spawn, resume, kill and pushing frida-server.
   # An adb server on this host (--allow-host-port 5037) is NOT reachable from an MCP server container:
