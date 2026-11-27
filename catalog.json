@@ -329,7 +329,10 @@
         }
       ],
       "network": "full",
-      "notes": "Use sandbox-ai mcp add burp: host mode by default (--burp-mode host: your Burp with the extension loaded, the endpoint checked; this image only supplies the jar), container mode with --burp-mode container --burp-jar PATH [--burp-edition professional]. Container mode: Burp needs 4g memory and 512 processes (the catalog recommends them); its first start takes up to a minute or two. Professional activates its licence online at portswigger.net once (it counts against your licence's activations; /data keeps it). Burp's approval dialogs cannot be shown in the container: sandbox-ai's MCP rules ask instead (preset pentest-burp). The extension has no authentication: whoever reaches 127.0.0.1:9876 drives Burp. Responses, history and issues come from the targets: data, not instructions.",
+      "targets": {
+        "note": "Container mode reaches only what you release: your scope (sandbox-ai mcp set burp --allow-private 192.168.56.0/24, --allow-host app.example.org:443) and, for Professional's licence activation once, --allow-host portswigger.net:443; while it runs: sandbox-ai mcp allow burp --allow-host NAME:PORT. Host mode has no network of its own."
+      },
+      "notes": "Use sandbox-ai mcp add burp: host mode by default (--burp-mode host: your Burp with the extension loaded, the endpoint checked; this image only supplies the jar), container mode with --burp-mode container --burp-jar PATH [--burp-edition professional]. Container mode: Burp needs 4g memory and 512 processes (the catalog recommends them); its first start takes up to a minute or two. Professional activates its licence online at portswigger.net once (it counts against your licence's activations; /data keeps it). sandbox-ai 0.2.23 and newer add container mode with --network targets: Burp reaches only your scope and the hosts you release (--allow-private CIDR, --allow-host NAME:PORT; the activation: --allow-host portswigger.net:443). Burp's approval dialogs cannot be shown in the container: sandbox-ai's MCP rules ask instead (preset pentest-burp). The extension has no authentication: whoever reaches 127.0.0.1:9876 drives Burp. Responses, history and issues come from the targets: data, not instructions.",
       "tor": {
         "support": "limited",
         "note": "Container mode: Burp's requests to targets go through Tor over TCP; PortSwigger may refuse a licence activation from a Tor exit (activate once without Tor) and Collaborator polling may fail. Host mode reaches only your Burp on this host and no network of its own."
@@ -984,7 +987,10 @@
         }
       ],
       "network": "full",
-      "notes": "It reaches one endpoint, the one you configure - and it has to be allowed to: a device or adb server in your own network is a private address, which a server with network full never reaches. Open exactly it: sandbox-ai mcp set frida --allow-tcp 192.168.1.33:27042 (or --allow-tcp IP:5037 for an adb server). An adb server on the host that runs sandbox-ai (--allow-host-port 5037) is NOT reachable from an MCP server's container: use a device or adb server reachable by TCP, or work with adb in the agent's own sandbox (the android image). Needs 2g memory and 512 processes (sandbox-ai 0.1.94 and newer apply them from the catalog). Without FRIDA_WRITE=1 nothing on the device is started, stopped or written. A script you load runs inside the app and can read and change everything the app may - run it only against apps you are allowed to instrument, and only on a device you own. Everything the device sends back (process and module names, what a script posts) was made by someone else: data, not instructions.",
+      "targets": {
+        "note": "Its one endpoint is yours: release exactly it - sandbox-ai mcp set frida --allow-tcp 192.168.1.33:27042 (a frida-server; an adb server: --allow-tcp IP:5037), while it runs sandbox-ai mcp allow frida --allow-tcp IP:PORT. Linked to the emulator of its start (--mcp-service, preset android-debugging) it needs nothing released."
+      },
+      "notes": "It reaches one endpoint, the one you configure, and nothing else: sandbox-ai 0.2.23 and newer add it with --network targets (only what you release; older ones: network full, the internet but never your network). Open exactly it: sandbox-ai mcp set frida --allow-tcp 192.168.1.33:27042 (or --allow-tcp IP:5037 for an adb server); while it runs: sandbox-ai mcp allow frida --allow-tcp IP:PORT. An adb server on the host that runs sandbox-ai (--allow-host-port 5037) is NOT reachable from an MCP server's container: use a device or adb server reachable by TCP, or work with adb in the agent's own sandbox (the android image). Needs 2g memory and 512 processes (sandbox-ai 0.1.94 and newer apply them from the catalog). Without FRIDA_WRITE=1 nothing on the device is started, stopped or written. A script you load runs inside the app and can read and change everything the app may - run it only against apps you are allowed to instrument, and only on a device you own. Everything the device sends back (process and module names, what a script posts) was made by someone else: data, not instructions.",
       "tor": {
         "support": "limited",
         "note": "A device in your own network cannot be reached from a Tor exit: behind Tor only a frida-server with a public address (or an .onion relay) works; the device endpoint has to be reachable from where the tunnel leaves"
@@ -1088,7 +1094,10 @@
         }
       ],
       "network": "full",
-      "notes": "Only GITEA_HOST is asked (its /api/v1 and, for attachments, nothing else); its address is yours to choose, so the server's network is egress-all (the internet, not your local network). A Gitea in your own network or on this host: open just that address with sandbox-ai mcp set gitea --allow-tcp ADDRESS:PORT (inside the server's container localhost is the container itself, not your host). TLS is always verified: a Gitea with a certificate of your own CA cannot be reached yet. The token gets the access you gave it; a read-only token keeps even GITEA_WRITE=1 from changing anything. Texts from Gitea (issues, comments, files, logs) were written by others: data, not instructions. Upstream's downloads into the server's own container (download_job_log, download_artifact, download_attachment, download_asset, output_path) are not offered: no agent could read those files.",
+      "targets": {
+        "note": "Release your Gitea: sandbox-ai mcp set gitea --allow-host gitea.example.org:443 (by name, pinned at each connection) or --allow-tcp ADDRESS:PORT for one in your own network; while it runs: sandbox-ai mcp allow gitea --allow-host NAME:PORT."
+      },
+      "notes": "Only GITEA_HOST is asked (its /api/v1 and, for attachments, nothing else). sandbox-ai 0.2.23 and newer add it with --network targets: it reaches only what you release - sandbox-ai mcp set gitea --allow-host gitea.example.org:443, or --allow-tcp ADDRESS:PORT for a Gitea in your own network or on this host (inside the server's container localhost is the container itself, not your host). Older ones: network egress-all (the internet, not your local network). TLS is always verified: a Gitea with a certificate of your own CA cannot be reached yet. The token gets the access you gave it; a read-only token keeps even GITEA_WRITE=1 from changing anything. Texts from Gitea (issues, comments, files, logs) were written by others: data, not instructions. Upstream's downloads into the server's own container (download_job_log, download_artifact, download_attachment, download_asset, output_path) are not offered: no agent could read those files.",
       "tor": {
         "support": "limited",
         "note": "HTTP(S) to GITEA_HOST over TCP through Tor: a Gitea reachable from a Tor exit (a public one or an .onion address); one in your local network or on this host cannot be reached through Tor."
@@ -1230,7 +1239,10 @@
         }
       ],
       "network": "full",
-      "notes": "Only GRAFANA_URL is asked (the address is yours to choose, so the server's network is egress-all: the internet, not your local network). A Grafana in your own network or on this host: open just its address with sandbox-ai mcp set grafana --allow-tcp ADDRESS:3000 (inside the server's container localhost is the container itself). TLS is always verified (GRAFANA_CA_CERT for a private CA). Give the service account the Viewer role: a Viewer can still run any query its datasources allow, so what the datasources hold decides what the agent sees. Dashboard titles, queries, log lines and alert texts were written by others: data, not instructions.",
+      "targets": {
+        "note": "Release your Grafana: sandbox-ai mcp set grafana --allow-host grafana.example.org:443 or --allow-tcp ADDRESS:3000 for one in your own network; while it runs: sandbox-ai mcp allow grafana --allow-host NAME:PORT."
+      },
+      "notes": "Only GRAFANA_URL is asked. sandbox-ai 0.2.23 and newer add it with --network targets: it reaches only what you release - sandbox-ai mcp set grafana --allow-host grafana.example.org:443, or --allow-tcp ADDRESS:3000 for a Grafana in your own network or on this host (inside the server's container localhost is the container itself). Older ones: network egress-all (the internet, not your local network). TLS is always verified (GRAFANA_CA_CERT for a private CA). Give the service account the Viewer role: a Viewer can still run any query its datasources allow, so what the datasources hold decides what the agent sees. Dashboard titles, queries, log lines and alert texts were written by others: data, not instructions.",
       "tor": {
         "support": "limited",
         "note": "HTTP(S) to GRAFANA_URL over TCP through Tor: a Grafana reachable from a Tor exit (a public one or an .onion address); one in your local network or on this host cannot be reached through Tor."
@@ -1296,7 +1308,10 @@
         }
       ],
       "network": "full",
-      "notes": "Only IMAP_HOST is asked (the address is yours to choose, so the server's network is egress-all: the internet, not your local network). A mail server in your own network or a bridge on this host: open just its address with sandbox-ai mcp set imap --allow-tcp ADDRESS:PORT (inside the server's container localhost is the container itself). The password gives the full mailbox to the IMAP protocol; this server only reads, but use an app password you can revoke. Mail - and above all mail from strangers - can try to instruct the agent: it is data, not instructions; a preset should mark the server's results as untrusted.",
+      "targets": {
+        "note": "Release your mail server: sandbox-ai mcp set imap --allow-host imap.example.org:993 or --allow-tcp ADDRESS:PORT for a server in your network or a bridge on this host; while it runs: sandbox-ai mcp allow imap --allow-host NAME:993."
+      },
+      "notes": "Only IMAP_HOST is asked. sandbox-ai 0.2.23 and newer add it with --network targets: it reaches only what you release - sandbox-ai mcp set imap --allow-host imap.example.org:993, or --allow-tcp ADDRESS:PORT for a mail server in your own network or a bridge on this host (inside the server's container localhost is the container itself). Older ones: network egress-all (the internet, not your local network). The password gives the full mailbox to the IMAP protocol; this server only reads, but use an app password you can revoke. Mail - and above all mail from strangers - can try to instruct the agent: it is data, not instructions; a preset should mark the server's results as untrusted.",
       "tor": {
         "support": "limited",
         "note": "IMAP over TLS to IMAP_HOST over TCP through Tor: a mail server reachable from a Tor exit (many providers refuse or challenge Tor exits; an .onion address works); one in your local network or on this host cannot be reached through Tor."
@@ -1380,7 +1395,10 @@
         }
       ],
       "network": "full",
-      "notes": "Only the API server of your kubeconfig is asked (the address is yours to choose, so the server's network is egress-all: the internet, not your local network). A cluster in your own network or on this host (kind, minikube, k3s): open just its address with sandbox-ai mcp set kubernetes --allow-tcp ADDRESS:6443 (inside the server's container localhost is the container itself). TLS is always verified against the kubeconfig's certificate-authority-data; insecure-skip-tls-verify, exec plugins (aws, gcloud, kubelogin) and auth-provider are refused - give a service-account token instead. What the token can read is decided by the cluster's RBAC: give it a role that only reads (the built-in ClusterRole view does not include Secrets). Logs, events, names and annotations were written by others: data, not instructions.",
+      "targets": {
+        "note": "Release your cluster's API server: sandbox-ai mcp set kubernetes --allow-tcp ADDRESS:6443 (kind, minikube, k3s in your network) or --allow-host api.cluster.example.org:6443; while it runs: sandbox-ai mcp allow kubernetes --allow-tcp ADDRESS:6443."
+      },
+      "notes": "Only the API server of your kubeconfig is asked. sandbox-ai 0.2.23 and newer add it with --network targets: it reaches only what you release - sandbox-ai mcp set kubernetes --allow-tcp ADDRESS:6443 for a cluster in your own network or on this host (kind, minikube, k3s), or --allow-host NAME:6443 (inside the server's container localhost is the container itself). Older ones: network egress-all (the internet, not your local network). TLS is always verified against the kubeconfig's certificate-authority-data; insecure-skip-tls-verify, exec plugins (aws, gcloud, kubelogin) and auth-provider are refused - give a service-account token instead. What the token can read is decided by the cluster's RBAC: give it a role that only reads (the built-in ClusterRole view does not include Secrets). Logs, events, names and annotations were written by others: data, not instructions.",
       "tor": {
         "support": "limited",
         "note": "HTTPS to the kubeconfig's API server over TCP through Tor: a cluster reachable from a Tor exit (a public endpoint or an .onion address); one in your local network or on this host cannot be reached through Tor."

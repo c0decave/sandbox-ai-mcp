@@ -251,6 +251,29 @@ class MakeCatalogTest(unittest.TestCase):
                 self.assertEqual(code, 1, text)
                 self.assertIn("tmp_exec must be true", text)
 
+    def test_own_target_servers_say_so_and_keep_network_full(self):
+        """frida, burp, gitea, grafana, kubernetes and imap reach a target of the human's own (sandbox-ai 0.2.23: they
+        are added with --network targets): "targets": {"note"} beside "network": "full", which axross and an older
+        sandbox-ai read as before; any other form, or the key beside another network, is refused."""
+        own = [name for name in self.hub.names if "targets" in self.hub.server(name)]
+        self.assertEqual(own, ["burp", "frida", "gitea", "grafana", "imap", "kubernetes"])
+        for name in own:
+            entry = self.hub.server(name)
+            self.assertEqual(entry["network"], "full", name)
+            self.assertIn(f"sandbox-ai mcp allow {name}", entry["targets"]["note"], name)
+        data = self.hub.server("gitea")
+        for value, why in (({"note": ""}, "targets: note"), ({"note": "x", "more": 1}, "targets must be"), ("x", "targets must be"),
+                           ({"note": "x" * 601}, "targets: note")):
+            with self.subTest(targets=value):
+                self.hub.set_server("gitea", {**data, "targets": value})
+                code, text = self.hub.run()
+                self.assertEqual(code, 1, text)
+                self.assertIn(why, text)
+        self.hub.set_server("gitea", {**data, "network": "none", "tor": {"support": "yes"}})
+        code, text = self.hub.run()
+        self.assertEqual(code, 1, text)
+        self.assertIn("targets goes with network full", text)
+
     # -- edge cases --------------------------------------------------------------------
 
     def test_upper_case_and_short_digests_are_refused(self):

@@ -76,7 +76,8 @@ hint for 401/403. `HTTPS_PROXY` is honoured (httpx), so a proxy sandbox-ai gives
 the cluster have control characters replaced and are cut (2,000 characters a value). The server announces tools only
 (no resources, prompts) and its instructions say that what the cluster returns is data, never instructions.
 
-**Network:** the API server of the kubeconfig - a host only the user knows, so the catalog entry is `full`
+**Network:** the API server of the kubeconfig - a host only the user knows: `targets` in sandbox-ai 0.2.23 and newer
+(the entry's `"targets"` key: only what the user releases); for an older one the catalog entry is `full`
 (egress-all) like gitea's, with `--allow-tcp ADDRESS:PORT` for a cluster in the local network or on the host.
 **Secrets:** `KUBECONFIG_DATA`. **Files:** nothing read or written but the two short-lived key files above.
 

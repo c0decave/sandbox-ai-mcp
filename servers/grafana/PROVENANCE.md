@@ -57,7 +57,8 @@ newest first with control characters replaced (2,000 characters each), every lis
 the end, said so). A datasource's own error (a PromQL parse error) is passed on (500 characters).
 
 **Requests:** httpx, TLS verified (Debian's CAs or `GRAFANA_CA_CERT`), no redirects, 30 s, at most 16 MiB read.
-**Network:** `GRAFANA_URL` - a host only the user knows: `full` (egress-all) like gitea, `--allow-tcp` for a Grafana in
+**Network:** `GRAFANA_URL` - a host only the user knows: `targets` in sandbox-ai 0.2.23 and newer (the entry's
+`"targets"` key: only what the user releases), for an older one `full` (egress-all) like gitea, `--allow-tcp` for a Grafana in
 the local network. **Secrets:** the token. **Files:** none.
 
 ## Tested

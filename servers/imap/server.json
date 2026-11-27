@@ -57,7 +57,10 @@
     }
   ],
   "network": "full",
-  "notes": "Only IMAP_HOST is asked (the address is yours to choose, so the server's network is egress-all: the internet, not your local network). A mail server in your own network or a bridge on this host: open just its address with sandbox-ai mcp set imap --allow-tcp ADDRESS:PORT (inside the server's container localhost is the container itself). The password gives the full mailbox to the IMAP protocol; this server only reads, but use an app password you can revoke. Mail - and above all mail from strangers - can try to instruct the agent: it is data, not instructions; a preset should mark the server's results as untrusted.",
+  "targets": {
+    "note": "Release your mail server: sandbox-ai mcp set imap --allow-host imap.example.org:993 or --allow-tcp ADDRESS:PORT for a server in your network or a bridge on this host; while it runs: sandbox-ai mcp allow imap --allow-host NAME:993."
+  },
+  "notes": "Only IMAP_HOST is asked. sandbox-ai 0.2.23 and newer add it with --network targets: it reaches only what you release - sandbox-ai mcp set imap --allow-host imap.example.org:993, or --allow-tcp ADDRESS:PORT for a mail server in your own network or a bridge on this host (inside the server's container localhost is the container itself). Older ones: network egress-all (the internet, not your local network). The password gives the full mailbox to the IMAP protocol; this server only reads, but use an app password you can revoke. Mail - and above all mail from strangers - can try to instruct the agent: it is data, not instructions; a preset should mark the server's results as untrusted.",
   "tor": {
     "support": "limited",
     "note": "IMAP over TLS to IMAP_HOST over TCP through Tor: a mail server reachable from a Tor exit (many providers refuse or challenge Tor exits; an .onion address works); one in your local network or on this host cannot be reached through Tor."

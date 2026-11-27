@@ -42,7 +42,8 @@ injection, tested).
 fits, `next_offset` names the rest); control characters removed; headers decoded by the `email` package's default
 policy (RFC 2047), at most 1,000 characters each. The password appears in no answer or error (tested).
 
-**Network:** `IMAP_HOST` - a host only the user knows: `full` (egress-all) like gitea, `--allow-tcp` for a server in
+**Network:** `IMAP_HOST` - a host only the user knows: `targets` in sandbox-ai 0.2.23 and newer (the entry's
+`"targets"` key: only what the user releases), for an older one `full` (egress-all) like gitea, `--allow-tcp` for a server in
 the local network or a bridge on the host. **Secrets:** `IMAP_PASSWORD`. **Files:** none.
 
 ## Tested

@@ -91,7 +91,7 @@ _HOST = re.compile(r"^[A-Za-z0-9.-]{1,253}:[0-9]{1,5}$")
 
 ENTRY_KEYS = ("id", "name", "title", "description", "category", "tags", "repository", "page",
               "license", "kind", "image", "tag", "digest", "args", "env", "mounts", "network",
-              "hosts", "notes", "pid1", "tmp_exec", "tor")
+              "hosts", "targets", "notes", "pid1", "tmp_exec", "tor")
 REQUIRED_KEYS = ("id", "name", "title", "description", "category", "repository", "license",
                  "kind", "image", "tag", "network")
 #: Keys of a mount and of an environment variable. sandbox-ai reads "target" and "required" of a
@@ -105,6 +105,12 @@ ENV_KEYS = ("name", "description", "secret", "required")
 #: smali's apktool needs it for aapt2) and "tor" (sandbox/mcp.py tor_support: how the server fares behind a Tor profile, {"support": "yes" | "limited" |
 #: "no", "note": TEXT}; "limited" is said when the server is added and when it starts, "no" refuses it behind Tor
 #: with the note as the reason). Every server.json names "tor"; sandbox-ai cuts a note at 600 characters.
+#: "targets" (sandbox/mcp.py TARGETS_KEY, sandbox-ai 0.2.23): the server's target is the human's own (a device, a
+#: Gitea, a cluster) - {"note": how it is released}, only beside "network": "full", which axross and an older
+#: sandbox-ai read as before; sandbox-ai 0.2.23 and newer add the server with its network "targets" (only what the human
+#: releases) and say the note while nothing is released.
+TARGETS_KEYS = ("note",)
+MAX_TARGETS_NOTE = 600
 PID1_VALUES = ("server",)
 TOR_SUPPORT = ("yes", "limited", "no")
 TOR_KEYS = ("support", "note")
@@ -228,6 +234,14 @@ def validate_entry(entry, *, where: str = "entry") -> None:
                              f"without noexec) or left out, not {entry['tmp_exec']!r}")
     if "tor" in entry:
         _tor(entry, where)
+    if "targets" in entry:
+        targets = entry["targets"]
+        if not isinstance(targets, dict) or set(targets) - set(TARGETS_KEYS) or "note" not in targets:
+            raise CatalogProblem(f'{where}: targets must be {{"note": TEXT}} (how the server\'s own target is released)')
+        _text(targets, "note", MAX_TARGETS_NOTE, f"{where}: targets", required=True)
+        if entry["network"] != "full":
+            raise CatalogProblem(f"{where}: targets goes with network full (what axross and an older sandbox-ai "
+                                 "read): sandbox-ai 0.2.23 and newer narrow it to the targets the human releases")
 
 
 def _tor(entry: dict, where: str) -> None:
@@ -541,6 +555,16 @@ def sandbox_ai_check(catalog_path: Path, catalog: dict, rootfs: dict, sandbox_ai
             if "tmp_exec" in getattr(mcp, "IMAGE_KEYS", ()) and definition.get("tmp_exec") != entry.get("tmp_exec"):
                 problems.append(f"sandbox-ai read the tmp_exec of {name} as {definition.get('tmp_exec')!r}, not "
                                 f"{entry.get('tmp_exec')!r}")
+            if "targets" in entry and hasattr(mcp, "own_target_entry"):
+                # sandbox-ai 0.2.23 and newer: such an entry is added with the network targets (an older checkout
+                # adds it with full, as above).
+                try:
+                    narrowed = mcp.definition_from_entry(got, mounts=mounts, env=env)
+                except ValueError as exc:
+                    problems.append(f"sandbox-ai refused the own-target entry {name} without --network: {exc}")
+                else:
+                    if narrowed["network"] != "targets":
+                        problems.append(f"sandbox-ai adds {name} with network {narrowed['network']}, not targets")
             if entry["network"] == "none" and definition["network"] != "none":
                 problems.append(f"{name}: the catalog says network none, sandbox-ai would give it "
                                 f"{definition['network']}")
