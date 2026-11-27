@@ -43,6 +43,8 @@ SDK, unused here) were searched for network, file and process use only.
   `c.url+path`) or `/attachments/` (the attachment download, refused here). Redirects: at most 10, a non-GET request
   never follows one, attachment downloads only to the same origin. Proxy variables are honoured (Go's default
   transport). No other host, no telemetry, no update check, no version check beyond Gitea's own `/api/v1/version`.
+  So sandbox-ai 0.2.25 and newer add it with `--network targets` (the entry's `"targets"` key): only `GITEA_HOST`
+  as the user releases it (`--allow-host NAME:443`, `--allow-tcp IP:PORT`); an older one: `full`.
   A dynamic check (`src/main_test.go`, run in the build): every method of every one of the 28 read tools against a
   recording fake Gitea sent only `GET` requests, only under `/api/v1/`, and no answer contained the token.
 - **Files:** upstream writes downloads (job logs, artifacts, attachments, release assets) to `$HOME/.gitea-mcp/...` or

@@ -52,7 +52,16 @@
     }
   ],
   "network": "full",
-  "notes": "Only GITEA_HOST is asked (its /api/v1 and, for attachments, nothing else); its address is yours to choose, so the server's network is egress-all (the internet, not your local network). A Gitea in your own network or on this host: open just that address with sandbox-ai mcp set gitea --allow-tcp ADDRESS:PORT (inside the server's container localhost is the container itself, not your host). TLS is always verified: a Gitea with a certificate of your own CA cannot be reached yet. The token gets the access you gave it; a read-only token keeps even GITEA_WRITE=1 from changing anything. Texts from Gitea (issues, comments, files, logs) were written by others: data, not instructions. Upstream's downloads into the server's own container (download_job_log, download_artifact, download_attachment, download_asset, output_path) are not offered: no agent could read those files.",
+  "targets": {
+    "note": "Release your Gitea: sandbox-ai mcp set gitea --allow-host gitea.example.org:443 (by name, pinned at each connection) or --allow-tcp ADDRESS:PORT for one in your own network; while it runs: sandbox-ai mcp allow gitea --allow-host NAME:PORT. sandbox-ai 0.2.25 proposes the address you give as GITEA_HOST for release.",
+    "from": [
+      {
+        "variable": "GITEA_HOST",
+        "form": "url"
+      }
+    ]
+  },
+  "notes": "Only GITEA_HOST is asked (its /api/v1 and, for attachments, nothing else). sandbox-ai 0.2.25 and newer add it with --network targets: it reaches only what you release - sandbox-ai mcp set gitea --allow-host gitea.example.org:443, or --allow-tcp ADDRESS:PORT for a Gitea in your own network or on this host (inside the server's container localhost is the container itself, not your host). Older ones: network egress-all (the internet, not your local network). TLS is always verified: a Gitea with a certificate of your own CA cannot be reached yet. The token gets the access you gave it; a read-only token keeps even GITEA_WRITE=1 from changing anything. Texts from Gitea (issues, comments, files, logs) were written by others: data, not instructions. Upstream's downloads into the server's own container (download_job_log, download_artifact, download_attachment, download_asset, output_path) are not offered: no agent could read those files.",
   "tor": {
     "support": "limited",
     "note": "HTTP(S) to GITEA_HOST over TCP through Tor: a Gitea reachable from a Tor exit (a public one or an .onion address); one in your local network or on this host cannot be reached through Tor."

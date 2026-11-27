@@ -126,7 +126,9 @@ processes, files, environment, class loading, URLs and sockets: nothing but `jav
   them, for the edition given), tool calls wait for Burp and go to `http://127.0.0.1:9876/mcp` inside the
   container (a session, opened again when the extension forgot it), answers come back unchanged; when the
   extension's real tools differ from those listed, `notifications/tools/list_changed`.
-- **Network**: the catalog's `full` (the internet, never your LAN or this host) - for the targets and for the
+- **Network**: sandbox-ai 0.2.25 and newer: `targets` (the entry's `"targets"` key) - only your scope and the hosts
+  you release (`--allow-private`, `--allow-host`; the activation: `--allow-host portswigger.net:443`). Older: the
+  catalog's `full` (the internet, never your LAN or this host) - for the targets and for the
   activation; a target in your network needs `--network lan` or `--allow-private` (your choice, said with a warning).
 
 ## Open (said in the report; for the lead)

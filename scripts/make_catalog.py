@@ -92,7 +92,7 @@ _HOST = re.compile(r"^[A-Za-z0-9.-]{1,253}:[0-9]{1,5}$")
 
 ENTRY_KEYS = ("id", "name", "title", "description", "category", "tags", "repository", "page",
               "license", "kind", "image", "tag", "digest", "args", "env", "mounts", "network",
-              "hosts", "notes", "pid1", "tmp_exec", "tor", "endpoint", "rules")
+              "hosts", "targets", "notes", "pid1", "tmp_exec", "tor", "endpoint", "rules")
 REQUIRED_KEYS = ("id", "name", "title", "description", "category", "repository", "license",
                  "kind", "image", "tag", "network")
 #: Keys of a mount and of an environment variable. sandbox-ai reads "target" and "required" of a
@@ -106,6 +106,18 @@ ENV_KEYS = ("name", "description", "secret", "required")
 #: smali's apktool needs it for aapt2) and "tor" (sandbox/mcp.py tor_support: how the server fares behind a Tor profile, {"support": "yes" | "limited" |
 #: "no", "note": TEXT}; "limited" is said when the server is added and when it starts, "no" refuses it behind Tor
 #: with the note as the reason). Every server.json names "tor"; sandbox-ai cuts a note at 600 characters.
+#: "targets" (sandbox/mcp.py TARGETS_KEY, sandbox-ai 0.2.25): the server's target is the human's own (a device, a
+#: Gitea, a cluster) - {"note": how it is released}, only beside "network": "full", which axross and an older
+#: sandbox-ai read as before; sandbox-ai 0.2.25 and newer add the server with its network "targets" (only what the human
+#: releases) and say the note while nothing is released.
+TARGETS_KEYS = ("note", "from")
+#: "from": where the target is said - [{"variable": a variable of the entry, "form": "url" (http(s)://HOST[:PORT],
+#: 443 or 80 by its scheme) | "host-port" (HOST:PORT) | "host" (with "port", its default, and optionally
+#: "port_variable" and "port_by": {"variable", "ports": {VALUE: PORT}})}] - sandbox/mcp.py checked_target_specs; what
+#: the human gives there is proposed for release, never a secret's value.
+TARGET_FORMS = ("url", "host-port", "host")
+TARGET_SPEC_KEYS = ("variable", "form", "port", "port_variable", "port_by")
+MAX_TARGETS_NOTE = 600
 PID1_VALUES = ("server",)
 TOR_SUPPORT = ("yes", "limited", "no")
 TOR_KEYS = ("support", "note")
@@ -248,6 +260,15 @@ def validate_entry(entry, *, where: str = "entry") -> None:
         _endpoint(entry, where)
     if "rules" in entry:
         _rules(entry, where)
+    if "targets" in entry:
+        targets = entry["targets"]
+        if not isinstance(targets, dict) or set(targets) - set(TARGETS_KEYS) or "note" not in targets:
+            raise CatalogProblem(f'{where}: targets must be {{"note": TEXT}} (how the server\'s own target is released)')
+        _text(targets, "note", MAX_TARGETS_NOTE, f"{where}: targets", required=True)
+        _target_specs(entry, targets.get("from", []), where)
+        if entry["network"] != "full":
+            raise CatalogProblem(f"{where}: targets goes with network full (what axross and an older sandbox-ai "
+                                 "read): sandbox-ai 0.2.25 and newer narrow it to the targets the human releases")
 
 
 def _endpoint(entry: dict, where: str) -> None:
@@ -297,6 +318,32 @@ def _rules(entry: dict, where: str) -> None:
             if item.get("server") != entry["name"]:
                 raise CatalogProblem(f"{where}: rules {section} {item.get('id')!r} must name the server "
                                      f"{entry['name']} (\"server\"), no other")
+
+
+def _target_specs(entry: dict, specs, where: str) -> None:
+    """CatalogProblem unless SPECS (a "targets" key's "from") is what sandbox-ai's checked_target_specs reads, each
+    variable one the entry declares."""
+    declared = {var.get("name") for var in entry.get("env", []) if isinstance(var, dict)}
+    if not isinstance(specs, list) or len(specs) > 8:
+        raise CatalogProblem(f"{where}: targets: from is a list of at most 8 {{variable, form}}")
+    for spec in specs:
+        if not isinstance(spec, dict) or set(spec) - set(TARGET_SPEC_KEYS) or spec.get("form") not in TARGET_FORMS:
+            raise CatalogProblem(f"{where}: targets: each of from is {{variable, form: url | host-port | host}}")
+        for key in ("variable", "port_variable"):
+            if key in spec and spec[key] not in declared:
+                raise CatalogProblem(f"{where}: targets: {spec[key]!r} is not a variable of the entry")
+        if spec["form"] != "host" and set(spec) - {"variable", "form"}:
+            raise CatalogProblem(f"{where}: targets: port, port_variable and port_by go with the form host")
+        if spec["form"] == "host":
+            port = spec.get("port")
+            if isinstance(port, bool) or not isinstance(port, int) or not 0 < port < 65536:
+                raise CatalogProblem(f"{where}: targets: a host needs its default port (1-65535)")
+            by = spec.get("port_by")
+            if by is not None and (not isinstance(by, dict) or set(by) != {"variable", "ports"}
+                                   or by["variable"] not in declared or not isinstance(by["ports"], dict)
+                                   or not all(isinstance(v, int) and not isinstance(v, bool) and 0 < v < 65536
+                                              for v in by["ports"].values())):
+                raise CatalogProblem(f"{where}: targets: port_by is {{variable (of the entry), ports: {{VALUE: PORT}}}}")
 
 
 def _tor(entry: dict, where: str) -> None:
@@ -660,6 +707,21 @@ def sandbox_ai_check(catalog_path: Path, catalog: dict, rootfs: dict, sandbox_ai
             if "tmp_exec" in getattr(mcp, "IMAGE_KEYS", ()) and definition.get("tmp_exec") != entry.get("tmp_exec"):
                 problems.append(f"sandbox-ai read the tmp_exec of {name} as {definition.get('tmp_exec')!r}, not "
                                 f"{entry.get('tmp_exec')!r}")
+            if "targets" in entry and hasattr(mcp, "checked_target_specs"):
+                try:  # (sandbox-ai's own reading of where the target is said)
+                    mcp.checked_target_specs(entry["targets"].get("from", []))
+                except ValueError as exc:
+                    problems.append(f"sandbox-ai refuses the targets of {name}: {exc}")
+            if "targets" in entry and hasattr(mcp, "own_target_entry"):
+                # sandbox-ai 0.2.25 and newer: such an entry is added with the network targets (an older checkout
+                # adds it with full, as above).
+                try:
+                    narrowed = mcp.definition_from_entry(got, mounts=mounts, env=env)
+                except ValueError as exc:
+                    problems.append(f"sandbox-ai refused the own-target entry {name} without --network: {exc}")
+                else:
+                    if narrowed["network"] != "targets":
+                        problems.append(f"sandbox-ai adds {name} with network {narrowed['network']}, not targets")
             if entry["network"] == "none" and definition["network"] != "none":
                 problems.append(f"{name}: the catalog says network none, sandbox-ai would give it "
                                 f"{definition['network']}")

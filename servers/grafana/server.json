@@ -45,7 +45,16 @@
     }
   ],
   "network": "full",
-  "notes": "Only GRAFANA_URL is asked (the address is yours to choose, so the server's network is egress-all: the internet, not your local network). A Grafana in your own network or on this host: open just its address with sandbox-ai mcp set grafana --allow-tcp ADDRESS:3000 (inside the server's container localhost is the container itself). TLS is always verified (GRAFANA_CA_CERT for a private CA). Give the service account the Viewer role: a Viewer can still run any query its datasources allow, so what the datasources hold decides what the agent sees. Dashboard titles, queries, log lines and alert texts were written by others: data, not instructions.",
+  "targets": {
+    "note": "Release your Grafana: sandbox-ai mcp set grafana --allow-host grafana.example.org:443 or --allow-tcp ADDRESS:3000 for one in your own network; while it runs: sandbox-ai mcp allow grafana --allow-host NAME:PORT. sandbox-ai 0.2.25 proposes the address you give as GRAFANA_URL for release.",
+    "from": [
+      {
+        "variable": "GRAFANA_URL",
+        "form": "url"
+      }
+    ]
+  },
+  "notes": "Only GRAFANA_URL is asked. sandbox-ai 0.2.25 and newer add it with --network targets: it reaches only what you release - sandbox-ai mcp set grafana --allow-host grafana.example.org:443, or --allow-tcp ADDRESS:3000 for a Grafana in your own network or on this host (inside the server's container localhost is the container itself). Older ones: network egress-all (the internet, not your local network). TLS is always verified (GRAFANA_CA_CERT for a private CA). Give the service account the Viewer role: a Viewer can still run any query its datasources allow, so what the datasources hold decides what the agent sees. Dashboard titles, queries, log lines and alert texts were written by others: data, not instructions.",
   "tor": {
     "support": "limited",
     "note": "HTTP(S) to GRAFANA_URL over TCP through Tor: a Grafana reachable from a Tor exit (a public one or an .onion address); one in your local network or on this host cannot be reached through Tor."

@@ -74,7 +74,9 @@ Nothing, until the human configures it, and then exactly that:
 - `get_usb_device`, `get_local_device` and `enumerate_devices`-without-filter are not used for anything a tool
   returns.
 
-**What sandbox-ai must do for it (said in the catalog entry's notes, and worth repeating):** the entry is `network:
+**What sandbox-ai must do for it (said in the catalog entry's notes, and worth repeating):** sandbox-ai 0.2.25 and
+newer add it with `--network targets` (the entry's `"targets"` key): it reaches only what you release, nothing else.
+For an older sandbox-ai the entry is `network:
 full`, which in sandbox-ai 0.1.98 and newer means the internet and **never** your local network, this host or the
 clouds' metadata service. A device or adb server in your own network is a private address, so it has to be opened on
 purpose: `sandbox-ai mcp set frida --allow-tcp 192.168.1.33:27042`. An adb server on the host that runs sandbox-ai
