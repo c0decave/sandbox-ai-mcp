@@ -1,9 +1,10 @@
 """The x64dbg server (servers/x64dbg): an endpoint entry - its image only carries the plugin for x64dbg in your Windows
-VM. Offline: server.py lists the plugin's tools and refuses every call; tools.json, smoke.json and the entry's rules
-cover exactly the tools the plugin registers (plugin-tools.json, which the build compares with the source); the tool
-list is read from the source's text as the plugin writes it; a built DLL is checked by its bytes (machine, exports,
-imports); the files the image hands out are checked against their .sha256; the release zip report; the patch touches
-only what PROVENANCE.md names."""
+VM. Offline: server.py lists the plugin's tools and refuses every call; tools.json and smoke.json cover exactly the
+tools the plugin registers (plugin-tools.json, which the build compares with the source); the entry's rules ask for
+nothing and mark every result untrusted; the tool list is read from the source's text as the plugin writes it; a built
+DLL is checked by its bytes (machine, exports, imports); the files the image hands out are checked against their
+.sha256; the release zip report; the patch touches only what PROVENANCE.md names and checks every argument a tool puts
+into x64dbg's command line."""
 from __future__ import annotations
 
 import hashlib
@@ -36,10 +37,6 @@ compare = load(FOLDER / "compare_release.py", "x64dbg_compare_release_test")
 files = load(ROOT / "scripts" / "endpoint_files.py", "endpoint_files_test")
 PLUGIN = json.loads((FOLDER / "plugin-tools.json").read_text())
 NAMES = sorted(tool["name"] for tool in PLUGIN["tools"])
-
-
-def tool_names(rule):
-    return [rule["tool"]] if isinstance(rule["tool"], str) else rule["tool"]
 
 
 def fake_pe(machine=0x8664, dll=True, exports=("pluginit", "plugsetup", "plugstop", "CBMENUENTRY"),
@@ -125,53 +122,22 @@ class Coverage(unittest.TestCase):
         for call in spec["calls"]:
             self.assertTrue(call["expect_error"])
 
-    def test_the_rules_name_every_tool_and_ask_for_the_dangerous_ones_every_time(self):
+    def test_the_rules_allow_every_tool_and_mark_every_result_untrusted(self):
+        """The user's decision (2026-11-27): the agent may do everything in the debugger - no MCP rule, so no tool is
+        asked (sandbox-ai's default for MCP calls is allow); what stays is the taint of every result."""
         rules = json.loads((FOLDER / "server.json").read_text())["rules"]
-        named = {name for rule in rules["mcp"] for name in tool_names(rule)}
-        self.assertEqual(sorted(named - {"*"}), NAMES)
-        once = {name for rule in rules["mcp"] if rule.get("once") for name in tool_names(rule)}
-        for name in ("ExecuteDebuggerCommand", "LoadBinary", "AttachProcess", "SetBreakpointCommand",
-                     "SetConditionalBreakpoint", "DumpMemory", "DumpModule"):
-            self.assertIn(name, once)
-            for rule in rules["mcp"]:
-                if name in tool_names(rule):
-                    self.assertEqual(rule["decision"], "ask", (name, rule["id"]))
-        rest = [rule for rule in rules["mcp"] if rule["tool"] == "*"]
-        self.assertEqual([(r["decision"], r["priority"]) for r in rest], [("ask", 1000)])
+        self.assertEqual(sorted(rules), ["description", "untrusted", "version"])
+        self.assertNotIn("mcp", rules)
         self.assertEqual(rules["untrusted"], [{"id": "x64dbg-results", "server": "x64dbg", "tool": "*"}])
+        self.assertIn("ExecuteDebuggerCommand", json.loads((FOLDER / "server.json").read_text())["notes"])
 
-    # The tools that put a string argument into x64dbg's command line (PROVENANCE.md, finding 1), and the arguments.
-    COMMAND_LINE = {"SearchForStrings": ["searchText"], "SetBreakpoint": ["target"], "DeleteBreakpoint": ["target"],
-                    "SetHardwareBreakpoint": ["address", "type"], "SetMemoryBreakpoint": ["address", "type"],
-                    "RunToAddress": ["address"], "EnableBreakpoint": ["address"], "DisableBreakpoint": ["address"],
-                    "ToggleBreakpoint": ["address"], "ResetHitCount": ["address"], "SetBookmark": ["address"],
-                    "DeleteBookmark": ["address"], "SetExceptionBreakpoint": ["exceptionCode", "action"],
-                    "DeleteExceptionBreakpoint": ["exceptionCode"], "AnalyzeCode": ["address", "type"],
-                    "SetBreakpointFastResume": ["address"], "FreeMemory": ["address"],
-                    "Assemble": ["address", "instruction"], "SetRegister": ["register", "value"]}
-
-    def test_a_command_line_tool_runs_unasked_only_with_plain_arguments(self):
-        """No allow or per-run ask of such a tool lets a ; (a next command) or a quote through; its other calls are
-        asked every time (finding 1). An address of these tools takes no blank, comma or parenthesis either."""
-        rules = json.loads((FOLDER / "server.json").read_text())["rules"]["mcp"]
-        attacks = ["0x401000;savedata \"C:\\x\", 0, 1", '0x401000"', "0x401000\";log x"]
-        for tool, arguments in self.COMMAND_LINE.items():
-            matching = sorted((r for r in rules if tool in tool_names(r)), key=lambda r: r.get("priority", 100))
-            for rule in matching:
-                if rule["decision"] == "ask" and rule.get("once") or "args" not in rule:
-                    self.assertTrue(rule["decision"] == "ask" and rule.get("once") or rule is matching[-1] and
-                                    rule["decision"] == "ask", (tool, rule["id"]))
-                    continue
-                for name in arguments:
-                    condition = rule["args"].get(name)
-                    self.assertIsNotNone(condition, (tool, rule["id"], name))
-                    patterns = [c.get("pattern") for c in [condition, *condition.get("anyOf", [])] if c.get("pattern")]
-                    for pattern in patterns:
-                        for attack in attacks:
-                            self.assertIsNone(re.fullmatch(pattern, attack), (tool, rule["id"], name, attack))
-                    if "enum" in condition:
-                        self.assertTrue(all(re.fullmatch(r"[A-Za-z0-9]+", str(v)) for v in condition["enum"]))
-            self.assertTrue(any(r.get("once") for r in matching), f"{tool}: no rule asks its other calls every time")
+    def test_the_texts_no_longer_promise_questions(self):
+        entry = json.loads((FOLDER / "server.json").read_text())
+        for text in (entry["notes"], entry["rules"]["description"], (FOLDER / "PROVENANCE.md").read_text(),
+                     (ROOT / "README.md").read_text()):
+            self.assertNotIn('"once"', text)
+            self.assertNotIn("asked for every call", text)
+            self.assertNotIn("asked every call", text)
 
 
 class ToolsFromSource(unittest.TestCase):
@@ -284,10 +250,52 @@ class Patch(unittest.TestCase):
     def test_the_patch_touches_only_the_named_files(self):
         text = (FOLDER / "patches" / "0001-sandbox-ai-mcp.patch").read_text()
         touched = sorted(line.split()[-1][2:] for line in text.splitlines() if line.startswith("+++ "))
-        self.assertEqual(touched, ["build.zig", "src/core/mcp_server.zig", "src/mcp/json.zig"])
+        self.assertEqual(touched, ["build.zig", "src/core/mcp_server.zig", "src/mcp/cmdline.zig", "src/mcp/json.zig",
+                                   "src/mcp/tools.zig"])
         self.assertIn("fn tokenMatches(given: []const u8) bool", text)
         self.assertIn("fn parseIpAddr(ip: []const u8) ?u32", text)
         self.assertNotIn("std.mem.eql(u8, bearer", text.split("\n+", 1)[1].replace("-", "", 0).split("\n-")[0])
+
+    # The tools that put a string argument into x64dbg's command line (PROVENANCE.md, finding 1) and the handler
+    # variables the patch checks before the line is built (quoted: inside the tool's own quotes).
+    GUARDED = {"loadBinary": ["path, true"], "restartDebug": ["path, true"], "searchForStrings": ["text, true"],
+               "setBreakpoint": ["target, false"], "deleteBreakpoint": ["target, false"],
+               "setRegister": ["reg, false", "val, false"], "assemble": ["addr_str, false", "instr, false"],
+               "setHardwareBreakpoint": ["addr_str, false", "bp_type, false"],
+               "setMemoryBreakpoint": ["addr_str, false", "bp_type, false"], "runToAddress": ["addr_str, false"],
+               "setConditionalBreakpoint": ["addr_str, false", "condition, true",
+                                            'getParamStr(params, "log") orelse "", true'],
+               "dumpMemory": ["file_path, true", "addr_str, false"], "freeMemory": ["addr_str, false"],
+               "enableBreakpoint": ["addr, false"], "disableBreakpoint": ["addr, false"],
+               "toggleBreakpoint": ["addr, false"], "resetHitCount": ["addr, false"], "setBookmark": ["addr, false"],
+               "deleteBookmark": ["addr, false"], "dumpModule": ["mod_name, false", "file_path, true"],
+               "setExceptionBreakpoint": ["code, false"], "deleteExceptionBreakpoint": ["code, false"],
+               "analyzeCode": ["addr, false"], "setBreakpointCommand": ["addr, false", "command, false"],
+               "setBreakpointFastResume": ["addr, false"]}
+
+    def test_every_command_line_argument_is_checked_before_its_line_is_built(self):
+        text = (FOLDER / "patches" / "0001-sandbox-ai-mcp.patch").read_text()
+        tools = text[text.index("+++ b/src/mcp/tools.zig"):]
+        guards = re.findall(r"^\+ *if \((.*)\) return errResult\(out, cmdline\.refused\);$", tools, re.M)
+        self.assertEqual(len(guards), len(self.GUARDED))
+        checked = sorted(part for guard in guards for part in re.findall(r"!cmdline\.argOk\((.*?)\)(?: or |$)", guard))
+        self.assertEqual(checked, sorted(part for parts in self.GUARDED.values() for part in parts))
+        self.assertIn('+const cmdline = @import("cmdline.zig");', tools)
+        self.assertEqual(re.findall(r"^-(?!--)", tools, re.M), [])  # tools.zig: lines added, none changed
+
+    def test_the_check_is_cmdsplits_state_machine_with_its_tests(self):
+        text = (FOLDER / "patches" / "0001-sandbox-ai-mcp.patch").read_text()
+        check = text[text.index("+++ b/src/mcp/cmdline.zig"):text.index("diff --git", text.index("+++ b/src/mcp/cmdline.zig"))]
+        for line in ("pub fn argOk(arg: []const u8, quoted: bool) bool {", "if (!inescape) inquote = !inquote;",
+                     "'\\\\' => inescape = !inescape,", "if (c == ';' and !inquote) return false;",
+                     "return inquote == quoted and !inescape;",
+                     'test "an argument that would start a second command is refused" {'):
+            self.assertIn(line, check)
+        self.assertIn('b.path("src/mcp/cmdline.zig")', text)
+
+    def test_the_build_is_stripped_for_the_same_bytes_every_time(self):
+        text = (FOLDER / "patches" / "0001-sandbox-ai-mcp.patch").read_text()
+        self.assertEqual(len(re.findall(r"^\+ *\.strip = true,", text, re.M)), 2)
 
     def test_the_reviewed_files_are_the_ones_the_build_reads(self):
         listed = [line.split()[1] for line in (FOLDER / "x64dbg-mcp-files.sha256").read_text().splitlines()]

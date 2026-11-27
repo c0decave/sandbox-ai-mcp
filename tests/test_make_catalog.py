@@ -319,7 +319,7 @@ class MakeCatalogTest(unittest.TestCase):
         self.assertEqual([(f["path"], f["sha256"]) for f in entry["endpoint"]["files"]],
                          [("/opt/x64dbg-mcp/x64dbg-MCP-Server.dp64", "a" * 64),
                           ("/opt/x64dbg-mcp/x64dbg-MCP-Server.dp32", "b" * 64)])
-        self.assertEqual(entry["rules"]["mcp"][0]["server"], "x64dbg")
+        self.assertEqual(entry["rules"]["untrusted"][0]["server"], "x64dbg")
         stored = json.loads((self.hub.root / "digests.json").read_text())
         self.assertEqual(stored["files"]["x64dbg"]["digest"], D1)
         code, text = self.hub.run("--check", "--allow-pending")  # the stored hashes make the same catalog again
@@ -364,7 +364,7 @@ class MakeCatalogTest(unittest.TestCase):
 
     def test_the_rules_of_an_entry_name_only_that_server(self):
         entry = self.hub.server("x64dbg")
-        entry["rules"]["mcp"][0]["server"] = "*"
+        entry["rules"]["mcp"] = [{"id": "any", "server": "*", "tool": "*", "decision": "allow"}]
         self.hub.set_server("x64dbg", entry)
         code, text = self.hub.run()
         self.assertEqual(code, 1)

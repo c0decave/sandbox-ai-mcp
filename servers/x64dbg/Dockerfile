@@ -33,7 +33,7 @@ RUN python3 -I -c "import sys, zipfile; z = zipfile.ZipFile(sys.argv[1]); [z.ext
  && mkdir -p /build/home \
  && test "$(/build/zig-0.14.1/ziglang/zig version)" = "0.14.1"
 # The commit, then every file the build reads by its reviewed SHA-256 (and nothing else under src/); the tools the
-# source registers must be plugin-tools.json (what tools.json, the smoke spec and sandbox-ai's rules rest on). The
+# source registers must be plugin-tools.json (what tools.json and the smoke spec rest on). The
 # unpatched tree is kept for the compare stage below.
 RUN git init --quiet /src \
  && git -C /src fetch --quiet --depth 1 https://github.com/duty1g/x64dbg-mcp-server.git ${X64DBG_MCP_COMMIT} \

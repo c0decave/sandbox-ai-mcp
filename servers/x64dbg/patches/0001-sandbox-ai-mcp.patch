@@ -1,26 +1,42 @@
 diff --git a/build.zig b/build.zig
 --- a/build.zig
 +++ b/build.zig
-@@ -12,7 +12,6 @@
+@@ -12,7 +12,8 @@ pub fn build(b: *std.Build) void {
              .abi = .gnu,
          }),
          .optimize = optimize,
 -        .single_threaded = true,
++        // sandbox-ai-mcp: no debug info - no PDB, whose GUID made two builds differ; the same bytes every build
++        .strip = true,
      });
      x32_mod.linkSystemLibrary("kernel32", .{});
      x32_mod.linkSystemLibrary("ws2_32", .{});
-@@ -40,7 +39,6 @@
+@@ -40,7 +41,7 @@ pub fn build(b: *std.Build) void {
              .abi = .gnu,
          }),
          .optimize = optimize,
 -        .single_threaded = true,
++        .strip = true, // sandbox-ai-mcp: as x32
      });
      x64_mod.linkSystemLibrary("kernel32", .{});
      x64_mod.linkSystemLibrary("ws2_32", .{});
+@@ -72,4 +73,12 @@ pub fn build(b: *std.Build) void {
+     const unit_tests = b.addTest(.{ .root_module = test_mod });
+     const run_tests = b.addRunArtifact(unit_tests);
+     test_step.dependOn(&run_tests.step);
++    // sandbox-ai-mcp: the check of a tool argument against x64dbg's command-line splitting
++    const cmdline_mod = b.createModule(.{
++        .root_source_file = b.path("src/mcp/cmdline.zig"),
++        .target = b.graph.host,
++        .optimize = optimize,
++    });
++    const cmdline_tests = b.addTest(.{ .root_module = cmdline_mod });
++    test_step.dependOn(&b.addRunArtifact(cmdline_tests).step);
+ }
 diff --git a/src/core/mcp_server.zig b/src/core/mcp_server.zig
 --- a/src/core/mcp_server.zig
 +++ b/src/core/mcp_server.zig
-@@ -56,31 +56,52 @@
+@@ -56,31 +56,52 @@ pub fn setConfig(ip: []const u8, port: u16, token: []const u8) void {
      }
  }
  
@@ -79,7 +95,7 @@ diff --git a/src/core/mcp_server.zig b/src/core/mcp_server.zig
  // ── Pending events queue (for HTTP clients that can't receive SSE) ──
  const MAX_PENDING_EVENTS = 16;
  const MAX_EVENT_LEN = 128;
-@@ -341,6 +362,12 @@
+@@ -341,6 +362,12 @@ fn clientThreadProc(param: ?*anyopaque) callconv(.winapi) u32 {
  }
  
  fn serverLoop() void {
@@ -92,7 +108,7 @@ diff --git a/src/core/mcp_server.zig b/src/core/mcp_server.zig
      var wsa_data: ws2.WSADATA = undefined;
      if (ws2.WSAStartup(0x0202, &wsa_data) != 0) {
          server_running = false;
-@@ -368,7 +395,7 @@
+@@ -368,7 +395,7 @@ fn serverLoop() void {
      var addr: ws2.sockaddr.in = .{
          .family = ws2.AF.INET,
          .port = ws2.htons(server_port),
@@ -101,7 +117,7 @@ diff --git a/src/core/mcp_server.zig b/src/core/mcp_server.zig
      };
  
      if (ws2.bind(sock, @ptrCast(&addr), @sizeOf(ws2.sockaddr.in)) != 0) {
-@@ -456,10 +483,7 @@
+@@ -456,10 +483,7 @@ fn handleClient(sock: SOCKET) void {
          var authorized = false;
          if (tok) |t| {
              if (t.len > 7 and std.mem.eql(u8, t[0..7], "Bearer ")) {
@@ -113,7 +129,7 @@ diff --git a/src/core/mcp_server.zig b/src/core/mcp_server.zig
              }
          }
          if (!authorized) {
-@@ -565,6 +589,10 @@
+@@ -565,6 +589,10 @@ fn handleToolsCall(sock: SOCKET, id: ?std.json.Value, root: std.json.Value) void
      var buf: [131072]u8 = undefined;
      var w = JsonWriter.init(&buf);
      buildToolsCallResult(&w, root);
@@ -124,10 +140,73 @@ diff --git a/src/core/mcp_server.zig b/src/core/mcp_server.zig
      const result_str = w.slice();
      if (std.mem.startsWith(u8, result_str, "{\"error\":")) {
          sendJsonRpcError(sock, id, -32602, result_str);
+diff --git a/src/mcp/cmdline.zig b/src/mcp/cmdline.zig
+new file mode 100644
+--- /dev/null
++++ b/src/mcp/cmdline.zig
+@@ -0,0 +1,58 @@
++// sandbox-ai-mcp: a tool argument put into an x64dbg command line must not end that command.
++//
++// The tools send command lines like `bp {target}` or `findall 0, "{text}"` through DbgCmdExec/DbgCmdExecDirect.
++// x64dbg's command loop splits a line at every ';' outside double quotes and runs each part as a command of its own
++// (cmdsplit in x64dbg's src/dbg/command.cpp); a '"' after an odd run of '\' does not open or close the quotes. So an
++// argument with a ';' - or with a '"' that closes the quotes the tool put around it - made the tool run any x64dbg
++// command (SetBreakpoint {"target": "0x401000; savedata ..."}), not only ExecuteDebuggerCommand.
++//
++// argOk walks the argument with cmdsplit's own state machine, starting inside quotes when the tool puts it inside
++// quotes: it must have no ';' outside quotes, no NUL, and end in the state it started in (quotes as they were, no '\'
++// left that would escape the tool's closing quote). Then the line splits exactly where the tool's own text does
++// (nowhere): nothing an argument holds can start a second command. Every argument that never split a line - an
++// address, an expression, a path, an instruction quoted by the caller ("mov eax, 1") - passes unchanged.
++pub fn argOk(arg: []const u8, quoted: bool) bool {
++    var inquote = quoted;
++    var inescape = false;
++    for (arg) |c| {
++        switch (c) {
++            '"' => {
++                if (!inescape) inquote = !inquote;
++                inescape = false;
++            },
++            '\\' => inescape = !inescape,
++            0 => return false,
++            else => inescape = false,
++        }
++        if (c == ';' and !inquote) return false;
++    }
++    return inquote == quoted and !inescape;
++}
++
++pub const refused = "Error: argument refused: it would end x64dbg's command line early (a ';' outside quotes, an unclosed '\"' or a trailing '\\'). For x64dbg commands of your own use ExecuteDebuggerCommand.";
++
++const std = @import("std");
++
++test "plain arguments pass" {
++    try std.testing.expect(argOk("0x401000", false));
++    try std.testing.expect(argOk("kernel32.CreateFileW+0x10", false));
++    try std.testing.expect(argOk("[rsp+8]", false));
++    try std.testing.expect(argOk("\"mov eax, 1\"", false)); // an instruction the caller quoted
++    try std.testing.expect(argOk("\"log a; log b\"", false)); // a breakpoint command the caller quoted
++    try std.testing.expect(argOk("C:\\samples\\a.exe", true));
++    try std.testing.expect(argOk("a;b", true)); // inside the tool's quotes a ';' is text
++    try std.testing.expect(argOk("say \\\"hi\\\"", true)); // escaped quotes stay text
++    try std.testing.expect(argOk("", false));
++    try std.testing.expect(argOk("", true));
++}
++
++test "an argument that would start a second command is refused" {
++    try std.testing.expect(!argOk("0x401000; savedata \"C:\\x\", 0, 1", false));
++    try std.testing.expect(!argOk("0x401000;savedata", false));
++    try std.testing.expect(!argOk("http://a\"; savedata \"C:\\x\", 0, 1; //", true)); // closes the tool's quotes
++    try std.testing.expect(!argOk("a\"", true)); // leaves the quotes closed
++    try std.testing.expect(!argOk("\"", false)); // leaves quotes open
++    try std.testing.expect(!argOk("C:\\dir\\", true)); // would escape the tool's closing quote
++    try std.testing.expect(!argOk("0x401000\\", false));
++    try std.testing.expect(!argOk("a\x00b", false));
++}
 diff --git a/src/mcp/json.zig b/src/mcp/json.zig
 --- a/src/mcp/json.zig
 +++ b/src/mcp/json.zig
-@@ -7,13 +7,17 @@
+@@ -7,13 +7,17 @@ const std = @import("std");
  pub const JsonWriter = struct {
      buf: []u8,
      pos: usize = 0,
@@ -147,7 +226,7 @@ diff --git a/src/mcp/json.zig b/src/mcp/json.zig
          @memcpy(self.buf[self.pos..][0..s.len], s);
          self.pos += s.len;
      }
-@@ -78,10 +82,17 @@
+@@ -78,10 +82,17 @@ pub const JsonWriter = struct {
                  '\n' => self.raw("\\n"),
                  '\r' => self.raw("\\r"),
                  '\t' => self.raw("\\t"),
@@ -165,7 +244,7 @@ diff --git a/src/mcp/json.zig b/src/mcp/json.zig
                      }
                  },
              }
-@@ -176,6 +187,21 @@
+@@ -176,6 +187,21 @@ test "JsonWriter escapes special characters in strings" {
      try std.testing.expectEqualStrings("\"a\\\"b\\\\c\\nd\\re\\tf\"", w.slice());
  }
  
@@ -187,3 +266,214 @@ diff --git a/src/mcp/json.zig b/src/mcp/json.zig
  test "JsonWriter writes null and raw fields" {
      var buf: [256]u8 = undefined;
      var w = JsonWriter.init(&buf);
+diff --git a/src/mcp/tools.zig b/src/mcp/tools.zig
+--- a/src/mcp/tools.zig
++++ b/src/mcp/tools.zig
+@@ -5,6 +5,7 @@
+ const std = @import("std");
+ const bridge = @import("../core/bridge.zig");
+ const json = @import("json.zig");
++const cmdline = @import("cmdline.zig"); // sandbox-ai-mcp
+ const JsonWriter = json.JsonWriter;
+ const main = @import("../main.zig");
+ const mcp = @import("../core/mcp_server.zig");
+@@ -1049,6 +1050,7 @@ fn loadBinary(params: ?std.json.Value, out: []u8) ToolResult {
+         return errResult(out, "Error: filePath is required.");
+ 
+     var cmd_buf: [512]u8 = undefined;
++    if (!cmdline.argOk(path, true)) return errResult(out, cmdline.refused);
+     const cmd = std.fmt.bufPrint(&cmd_buf, "init \"{s}\"\x00", .{path}) catch
+         return errResult(out, "Error: path too long.");
+     _ = bridge.cmdExec(@ptrCast(cmd.ptr));
+@@ -1188,6 +1190,7 @@ fn searchForStrings(params: ?std.json.Value, out: []u8) ToolResult {
+     if (!bridge.isDebugging()) return errResult(out, "Error: No active debug session.");
+ 
+     var cmd_buf: [512]u8 = undefined;
++    if (!cmdline.argOk(text, true)) return errResult(out, cmdline.refused);
+     const cmd = std.fmt.bufPrint(&cmd_buf, "findall 0, \"{s}\"\x00", .{text}) catch
+         return errResult(out, "Error: search text too long.");
+     const ok = bridge.cmdExec(@ptrCast(cmd.ptr));
+@@ -1451,6 +1454,7 @@ fn restartDebug(_: ?std.json.Value, out: []u8) ToolResult {
+     const old_pid = bridge.valFromString("$pid");
+ 
+     var cmd_buf: [1024]u8 = undefined;
++    if (!cmdline.argOk(path, true)) return errResult(out, cmdline.refused);
+     const cmd = std.fmt.bufPrint(
+         &cmd_buf,
+         "init \"{s}\"\x00",
+@@ -1499,6 +1503,7 @@ fn setBreakpoint(params: ?std.json.Value, out: []u8) ToolResult {
+     const target = getParamAddr(params, "target", &target_buf) orelse
+         return errResult(out, "Error: target is required.");
+     var cmd_buf: [512]u8 = undefined;
++    if (!cmdline.argOk(target, false)) return errResult(out, cmdline.refused);
+     const cmd = std.fmt.bufPrint(&cmd_buf, "bp {s}\x00", .{target}) catch
+         return errResult(out, "Error: target too long.");
+     const ok = bridge.cmdExec(@ptrCast(cmd.ptr));
+@@ -1511,6 +1516,7 @@ fn deleteBreakpoint(params: ?std.json.Value, out: []u8) ToolResult {
+     const target = getParamAddr(params, "target", &target_buf) orelse
+         return errResult(out, "Error: target is required.");
+     var cmd_buf: [512]u8 = undefined;
++    if (!cmdline.argOk(target, false)) return errResult(out, cmdline.refused);
+     const cmd = std.fmt.bufPrint(&cmd_buf, "bc {s}\x00", .{target}) catch
+         return errResult(out, "Error: target too long.");
+     const ok = bridge.cmdExec(@ptrCast(cmd.ptr));
+@@ -1856,6 +1862,7 @@ fn setRegister(params: ?std.json.Value, out: []u8) ToolResult {
+     const val = getParamStr(params, "value") orelse
+         return errResult(out, "Error: value is required.");
+     var cmd_buf: [256]u8 = undefined;
++    if (!cmdline.argOk(reg, false) or !cmdline.argOk(val, false)) return errResult(out, cmdline.refused);
+     const cmd = std.fmt.bufPrint(&cmd_buf, "mov {s}, {s}\x00", .{ reg, val }) catch
+         return errResult(out, "Error: input too long.");
+     const ok = bridge.cmdExec(@ptrCast(cmd.ptr));
+@@ -1939,6 +1946,7 @@ fn assemble(params: ?std.json.Value, out: []u8) ToolResult {
+     const instr = getParamStr(params, "instruction") orelse
+         return errResult(out, "Error: instruction is required.");
+     var cmd_buf: [512]u8 = undefined;
++    if (!cmdline.argOk(addr_str, false) or !cmdline.argOk(instr, false)) return errResult(out, cmdline.refused);
+     const cmd = std.fmt.bufPrint(&cmd_buf, "asm {s}, {s}\x00", .{ addr_str, instr }) catch
+         return errResult(out, "Error: input too long.");
+     const ok = bridge.cmdExec(@ptrCast(cmd.ptr));
+@@ -2075,6 +2083,7 @@ fn setHardwareBreakpoint(params: ?std.json.Value, out: []u8) ToolResult {
+     const bp_type = getParamStr(params, "type") orelse "x";
+     const size = getParamInt(params, "size") orelse 1;
+     var cmd_buf: [256]u8 = undefined;
++    if (!cmdline.argOk(addr_str, false) or !cmdline.argOk(bp_type, false)) return errResult(out, cmdline.refused);
+     const cmd = std.fmt.bufPrint(&cmd_buf, "bphws {s}, {s}, {d}\x00", .{ addr_str, bp_type, size }) catch
+         return errResult(out, "Error: input too long.");
+     const ok = bridge.cmdExec(@ptrCast(cmd.ptr));
+@@ -2091,6 +2100,7 @@ fn setMemoryBreakpoint(params: ?std.json.Value, out: []u8) ToolResult {
+     const singleshoot = getParamBool(params, "singleshoot") orelse false;
+ 
+     var cmd_buf: [256]u8 = undefined;
++    if (!cmdline.argOk(addr_str, false) or !cmdline.argOk(bp_type, false)) return errResult(out, cmdline.refused);
+     const cmd = if (bp_type.len > 0)
+         std.fmt.bufPrint(&cmd_buf, "bpm {s}, 0, {s}\x00", .{ addr_str, bp_type }) catch
+             return errResult(out, "Error: input too long.")
+@@ -2539,6 +2549,7 @@ fn runToAddress(params: ?std.json.Value, out: []u8) ToolResult {
+         return errResult(out, "Error: address is required.");
+ 
+     var cmd_buf: [512]u8 = undefined;
++    if (!cmdline.argOk(addr_str, false)) return errResult(out, cmdline.refused);
+     const cmd1 = std.fmt.bufPrint(&cmd_buf, "bp {s}\x00", .{addr_str}) catch
+         return errResult(out, "Error: address too long.");
+     _ = bridge.cmdExec(@ptrCast(cmd1.ptr));
+@@ -2613,6 +2624,7 @@ fn setConditionalBreakpoint(params: ?std.json.Value, out: []u8) ToolResult {
+         return errResult(out, "Error: condition is required.");
+ 
+     var cmd_buf: [512]u8 = undefined;
++    if (!cmdline.argOk(addr_str, false) or !cmdline.argOk(condition, true) or !cmdline.argOk(getParamStr(params, "log") orelse "", true)) return errResult(out, cmdline.refused);
+     const cmd_bp = std.fmt.bufPrint(&cmd_buf, "bp {s}\x00", .{addr_str}) catch
+         return errResult(out, "Error: input too long.");
+     if (!bridge.cmdExec(@ptrCast(cmd_bp.ptr)))
+@@ -2908,6 +2920,7 @@ fn dumpMemory(params: ?std.json.Value, out: []u8) ToolResult {
+         return errResult(out, "Error: filePath is required.");
+ 
+     var cmd_buf: [512]u8 = undefined;
++    if (!cmdline.argOk(file_path, true) or !cmdline.argOk(addr_str, false)) return errResult(out, cmdline.refused);
+     const cmd = std.fmt.bufPrint(&cmd_buf, "savedata \"{s}\", {s}, {d}\x00", .{ file_path, addr_str, size }) catch
+         return errResult(out, "Error: input too long.");
+     const ok = bridge.cmdExec(@ptrCast(cmd.ptr));
+@@ -2938,6 +2951,7 @@ fn freeMemory(params: ?std.json.Value, out: []u8) ToolResult {
+     const addr_str = getParamAddr(params, "address", &addr_buf) orelse
+         return errResult(out, "Error: address is required.");
+     var cmd_buf: [128]u8 = undefined;
++    if (!cmdline.argOk(addr_str, false)) return errResult(out, cmdline.refused);
+     const cmd = std.fmt.bufPrint(&cmd_buf, "free {s}\x00", .{addr_str}) catch
+         return errResult(out, "Error: input too long.");
+     const ok = bridge.cmdExecDirect(@ptrCast(cmd.ptr));
+@@ -2951,6 +2965,7 @@ fn enableBreakpoint(params: ?std.json.Value, out: []u8) ToolResult {
+     const addr = getParamAddr(params, "address", &addr_buf) orelse
+         return errResult(out, "Error: address is required.");
+     var cmd_buf: [128]u8 = undefined;
++    if (!cmdline.argOk(addr, false)) return errResult(out, cmdline.refused);
+     const cmd = std.fmt.bufPrint(&cmd_buf, "bpe {s}\x00", .{addr}) catch
+         return errResult(out, "Error: input too long.");
+     const ok = bridge.cmdExec(@ptrCast(cmd.ptr));
+@@ -2964,6 +2979,7 @@ fn disableBreakpoint(params: ?std.json.Value, out: []u8) ToolResult {
+     const addr = getParamAddr(params, "address", &addr_buf) orelse
+         return errResult(out, "Error: address is required.");
+     var cmd_buf: [128]u8 = undefined;
++    if (!cmdline.argOk(addr, false)) return errResult(out, cmdline.refused);
+     const cmd = std.fmt.bufPrint(&cmd_buf, "bpd {s}\x00", .{addr}) catch
+         return errResult(out, "Error: input too long.");
+     const ok = bridge.cmdExec(@ptrCast(cmd.ptr));
+@@ -2977,6 +2993,7 @@ fn toggleBreakpoint(params: ?std.json.Value, out: []u8) ToolResult {
+     const addr = getParamAddr(params, "address", &addr_buf) orelse
+         return errResult(out, "Error: address is required.");
+     var cmd_buf: [128]u8 = undefined;
++    if (!cmdline.argOk(addr, false)) return errResult(out, cmdline.refused);
+     const cmd = std.fmt.bufPrint(&cmd_buf, "bp {s}, toggle\x00", .{addr}) catch
+         return errResult(out, "Error: input too long.");
+     const ok = bridge.cmdExec(@ptrCast(cmd.ptr));
+@@ -2999,6 +3016,7 @@ fn resetHitCount(params: ?std.json.Value, out: []u8) ToolResult {
+     const addr = getParamAddr(params, "address", &addr_buf) orelse
+         return errResult(out, "Error: address is required.");
+     var cmd_buf: [128]u8 = undefined;
++    if (!cmdline.argOk(addr, false)) return errResult(out, cmdline.refused);
+     const cmd = std.fmt.bufPrint(&cmd_buf, "ResetBreakpointHitCount {s}\x00", .{addr}) catch
+         return errResult(out, "Error: input too long.");
+     const ok = bridge.cmdExec(@ptrCast(cmd.ptr));
+@@ -3244,6 +3262,7 @@ fn setBookmark(params: ?std.json.Value, out: []u8) ToolResult {
+     const addr = getParamAddr(params, "address", &addr_buf) orelse
+         return errResult(out, "Error: address is required.");
+     var cmd_buf: [128]u8 = undefined;
++    if (!cmdline.argOk(addr, false)) return errResult(out, cmdline.refused);
+     const cmd = std.fmt.bufPrint(&cmd_buf, "bookmarkset {s}\x00", .{addr}) catch
+         return errResult(out, "Error: input too long.");
+     const ok = bridge.cmdExec(@ptrCast(cmd.ptr));
+@@ -3257,6 +3276,7 @@ fn deleteBookmark(params: ?std.json.Value, out: []u8) ToolResult {
+     const addr = getParamAddr(params, "address", &addr_buf) orelse
+         return errResult(out, "Error: address is required.");
+     var cmd_buf: [128]u8 = undefined;
++    if (!cmdline.argOk(addr, false)) return errResult(out, cmdline.refused);
+     const cmd = std.fmt.bufPrint(&cmd_buf, "bookmarkdel {s}\x00", .{addr}) catch
+         return errResult(out, "Error: input too long.");
+     const ok = bridge.cmdExec(@ptrCast(cmd.ptr));
+@@ -3281,6 +3301,7 @@ fn dumpModule(params: ?std.json.Value, out: []u8) ToolResult {
+         return errResult(out, "Error: filePath is required.");
+ 
+     var cmd_buf: [512]u8 = undefined;
++    if (!cmdline.argOk(mod_name, false) or !cmdline.argOk(file_path, true)) return errResult(out, cmdline.refused);
+     const cmd = std.fmt.bufPrint(&cmd_buf, "modexport {s}, \"{s}\"\x00", .{ mod_name, file_path }) catch
+         return errResult(out, "Error: input too long.");
+     const ok = bridge.cmdExecDirect(@ptrCast(cmd.ptr));
+@@ -3537,6 +3558,7 @@ fn setExceptionBreakpoint(params: ?std.json.Value, out: []u8) ToolResult {
+         return errResult(out, "Error: exceptionCode is required.");
+     const chance = getParamInt(params, "chance") orelse 1;
+     const action = getParamStr(params, "action") orelse "break";
++    if (!cmdline.argOk(code, false)) return errResult(out, cmdline.refused);
+     const is_ignore = std.mem.eql(u8, action, "ignore");
+     var cmd_buf: [256]u8 = undefined;
+     if (is_ignore) {
+@@ -3558,6 +3580,7 @@ fn deleteExceptionBreakpoint(params: ?std.json.Value, out: []u8) ToolResult {
+     const code = getParamStr(params, "exceptionCode") orelse
+         return errResult(out, "Error: exceptionCode is required.");
+     var cmd_buf: [256]u8 = undefined;
++    if (!cmdline.argOk(code, false)) return errResult(out, cmdline.refused);
+     const cmd = std.fmt.bufPrint(&cmd_buf, "DeleteExceptionBPX {s}\x00", .{code}) catch
+         return errResult(out, "Error: input too long.");
+     const ok = bridge.cmdExec(@ptrCast(cmd.ptr));
+@@ -3572,6 +3595,7 @@ fn analyzeCode(params: ?std.json.Value, out: []u8) ToolResult {
+     const atype = getParamStr(params, "type") orelse "module";
+ 
+     var cmd_buf: [256]u8 = undefined;
++    if (!cmdline.argOk(addr, false)) return errResult(out, cmdline.refused);
+     if (std.mem.eql(u8, atype, "function")) {
+         if (addr.len > 0) {
+             const cmd = std.fmt.bufPrint(&cmd_buf, "analr {s}\x00", .{addr}) catch
+@@ -3634,6 +3658,7 @@ fn setBreakpointCommand(params: ?std.json.Value, out: []u8) ToolResult {
+     const command = getParamStr(params, "command") orelse
+         return errResult(out, "Error: command is required.");
+     var cmd_buf: [512]u8 = undefined;
++    if (!cmdline.argOk(addr, false) or !cmdline.argOk(command, false)) return errResult(out, cmdline.refused);
+     const cmd = std.fmt.bufPrint(&cmd_buf, "SetBreakpointCommand {s}, {s}\x00", .{ addr, command }) catch
+         return errResult(out, "Error: input too long.");
+     const ok = bridge.cmdExec(@ptrCast(cmd.ptr));
+@@ -3648,6 +3673,7 @@ fn setBreakpointFastResume(params: ?std.json.Value, out: []u8) ToolResult {
+         return errResult(out, "Error: address is required.");
+     const enable = getParamBool(params, "enable") orelse true;
+     var cmd_buf: [256]u8 = undefined;
++    if (!cmdline.argOk(addr, false)) return errResult(out, cmdline.refused);
+     const cmd = std.fmt.bufPrint(&cmd_buf, "SetBreakpointFastResume {s}, {d}\x00", .{ addr, @as(u8, if (enable) 1 else 0) }) catch
+         return errResult(out, "Error: input too long.");
+     const ok = bridge.cmdExec(@ptrCast(cmd.ptr));
