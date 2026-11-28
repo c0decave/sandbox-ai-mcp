@@ -397,9 +397,14 @@ class Burp:
                     stream.close()
                 except OSError:
                     pass
-        if self.lock_handle is not None:
-            self.lock_handle.close()
-            self.lock_handle = None
+        # Taken first, then closed: a second stop() at the same time (a signal while the first one waits) finds none,
+        # and closing a handle that one already closed says ValueError, not OSError.
+        handle, self.lock_handle = self.lock_handle, None
+        if handle is not None:
+            try:
+                handle.close()
+            except (OSError, ValueError):
+                pass
 
 
 def port_open(host, port):
