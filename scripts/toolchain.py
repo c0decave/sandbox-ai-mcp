@@ -19,8 +19,9 @@ toolchain-NAME-ARCH.tar.xz, whatever the version), SHA-256 and sizes, the upstre
 every download, the signature that was checked) and "measured": what the tree's ELF files really need. The steps
 are data, never a shell:
 
-  {"fetch": FILE, "url": URL, "sha256": HEX | "sha512": HEX, "released": "YYYY-MM-DD"}
+  {"fetch": FILE, "url": URL, "sha256": HEX | "sha512": HEX, "released": "YYYY-MM-DD"[, "mirrors": [URL, ...]]}
       a download, refused unless it has that hash. "url" and the hashes may be {"x86_64": ..., "aarch64": ...}.
+      "mirrors" (https) serve the same file: tried in turn when URL is refused after its attempts (a rate limit).
       Instead of a hash: "listed": {"in": FILE, "as": NAME} - the SHA-256 that the (signed, verified) checksum file
       FILE lists for NAME -, "fingerprint": the OpenPGP fingerprint of the one key FILE holds, or "signed": true -
       a file a later gpg step verifies, or the signature it verifies with.
@@ -423,6 +424,21 @@ def problems_of(recipe: dict, today: datetime.date) -> list[str]:
                                  "verified before")
             if pins and pins[0] in ("sha256", "sha512", "listed"):
                 verified.add(step["fetch"])
+            mirrors = step.get("mirrors", [])
+            if "mirrors" in step and (pins not in (["sha256"], ["sha512"]) or not isinstance(mirrors, list)
+                                      or not mirrors):
+                found.append(f"step {index}: mirrors of {step['fetch']} are a list, for a fetch pinned by sha256 or "
+                             "sha512 (what a mirror serves is held to that hash)")
+                mirrors = []
+            for arch in arches:
+                for mirror in mirrors:
+                    try:
+                        where = substituted(str(for_arch(mirror, arch, f"step {index} mirror")), recipe, arch)
+                    except Refused as exc:
+                        found.append(str(exc))
+                        continue
+                    if not where.startswith("https://"):
+                        found.append(f"step {index}: mirror {where} is not https")
             for arch in arches:
                 try:
                     url = substituted(str(for_arch(step.get("url"), arch, f"step {index} url")), recipe, arch)
@@ -815,8 +831,20 @@ def run_steps(recipe: dict, arch: str, tree: Path, downloads: Path, opener=None,
             if path.is_file() and pinned and digest(path, pinned) != text(step[pinned]):
                 path.unlink()  # a kept download of another release (--downloads): fetched again
             if not path.is_file():
-                print(f"fetch {url}", flush=True)
-                download(url, path, opener)
+                # MIRRORS: the same file elsewhere (a hash-pinned fetch only): tried in turn when URL is refused after
+                # its attempts (Maven Central's 429 for the runners); whatever answers is held to the pin below.
+                refusals = []
+                for where in [url, *(text(mirror) for mirror in step.get("mirrors", ()))]:
+                    print(f"fetch {where}", flush=True)
+                    try:
+                        download(where, path, opener)
+                    except Refused as exc:
+                        refusals.append(str(exc))
+                        continue
+                    url = where
+                    break
+                else:
+                    raise Refused("; ".join(refusals))
             files[name] = path
             found = digest(path)
             if "sha256" in step or "sha512" in step:

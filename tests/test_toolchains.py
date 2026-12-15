@@ -966,6 +966,77 @@ class SevenZip(WithBsdtar):
                             tc.problems_of(self.repo.recipe(build=steps, smoke_apt=["g++; rm -rf /"]), TODAY)))
 
 
+class Mirrors(unittest.TestCase):
+    """CI run 49499098120 (2026-12-15): Maven Central answered the runners' download of the Apache Maven tarball with
+    429 through all six attempts. A fetch with a pinned sha256/sha512 may name "mirrors" (https) that serve the same
+    file: when the URL is refused after its attempts, the next mirror is tried; whatever answers is held to the pin."""
+
+    def setUp(self):
+        self.repo = Repo(self)
+        self.archive = tar_bytes({"demo-1.2.3": None, "demo-1.2.3/bin": None,
+                                  "demo-1.2.3/bin/demo": elf(glibc="GLIBC_2.17")})
+        self.sha = hashlib.sha256(self.archive).hexdigest()
+        self.repo.files["https://mirror.example.net/demo-1.2.3-x86_64.tar.gz"] = self.archive
+        self.steps = [{"fetch": "demo.tar.gz", "url": "https://example.org/demo-{version}-{arch}.tar.gz",
+                       "mirrors": ["https://mirror.example.net/demo-{version}-{arch}.tar.gz"],
+                       "sha256": {"x86_64": self.sha}, "released": "2026-10-01"},
+                      {"unpack": "demo.tar.gz", "strip": 1}]
+        said = contextlib.redirect_stderr(io.StringIO())
+        said.__enter__()
+        self.addCleanup(said.__exit__, None, None, None)
+        patched = mock.patch.object(tc, "DOWNLOAD_ATTEMPTS", 1)
+        patched.start()
+        self.addCleanup(patched.stop)
+
+    def limited(self, url):
+        if url.startswith("https://example.org/"):
+            headers = email.message.Message()
+            raise urllib.error.HTTPError(url, 429, "Too Many Requests", headers, io.BytesIO(b""))
+        return self.repo.opener(url)
+
+    def test_a_refused_url_is_fetched_from_its_mirror_and_the_mirror_is_the_source(self):
+        self.repo.recipe(build=self.steps)
+        with contextlib.redirect_stdout(io.StringIO()):
+            meta = tc.build("demo", "x86_64", self.repo.root / "out", today=TODAY, root=self.repo.root,
+                            opener=self.limited)
+        self.assertEqual(meta["entry"]["sources"],
+                         [{"url": "https://mirror.example.net/demo-1.2.3-x86_64.tar.gz", "sha256": self.sha}])
+
+    def test_a_mirror_is_held_to_the_pin(self):
+        self.repo.files["https://mirror.example.net/demo-1.2.3-x86_64.tar.gz"] = self.archive + b"x"
+        self.repo.recipe(build=self.steps)
+        with contextlib.redirect_stdout(io.StringIO()), self.assertRaisesRegex(tc.Refused, "pinned is"):
+            tc.build("demo", "x86_64", self.repo.root / "out", today=TODAY, root=self.repo.root, opener=self.limited)
+
+    def test_when_every_mirror_is_refused_the_build_says_each(self):
+        self.repo.recipe(build=[{**self.steps[0], "mirrors": ["https://example.org/other.tar.gz"]}, self.steps[1]])
+        with contextlib.redirect_stdout(io.StringIO()), \
+                self.assertRaisesRegex(tc.Refused, "(?s)example.org/demo-1.2.3-x86_64.tar.gz.*example.org/other"):
+            tc.build("demo", "x86_64", self.repo.root / "out", today=TODAY, root=self.repo.root, opener=self.limited)
+
+    def test_mirrors_are_https_and_only_for_a_hash_pinned_fetch(self):
+        recipe = self.repo.recipe(build=[{**self.steps[0], "mirrors": ["http://mirror.example.net/x.tar.gz"]},
+                                         self.steps[1]])
+        self.assertTrue(any("mirror" in problem and "https" in problem for problem in tc.problems_of(recipe, TODAY)))
+        listed = {key: value for key, value in self.steps[0].items() if key != "sha256"}
+        recipe = self.repo.recipe(build=[{"fetch": "SUMS", "url": "https://example.org/SUMS", "sha256": "0" * 64,
+                                          "released": "2026-10-01"},
+                                         {**listed, "listed": {"in": "SUMS", "as": "demo.tar.gz"}}, self.steps[1]])
+        self.assertTrue(any("mirrors" in problem for problem in tc.problems_of(recipe, TODAY)))
+        recipe = self.repo.recipe(build=[{**self.steps[0], "mirrors": "https://mirror.example.net/x.tar.gz"},
+                                         self.steps[1]])
+        self.assertTrue(any("mirrors" in problem for problem in tc.problems_of(recipe, TODAY)))
+
+    def test_the_maven_tarball_has_apaches_own_mirrors(self):
+        for name in ("jdk", "jdk@17", "jdk@11"):
+            step = next(s for s in tc.load(name)["build"] if s.get("fetch") == "maven.tar.gz")
+            self.assertIn("sha512", step, name)
+            # Apache's CDN first (Maven Central limits the runners), its archive, then Maven Central
+            self.assertEqual([step["url"], *step["mirrors"]][0].split("/")[2], "dlcdn.apache.org", name)
+            self.assertEqual([u.split("/")[2] for u in step["mirrors"]], ["archive.apache.org", "repo1.maven.org"],
+                             name)
+
+
 class DownloadRetries(unittest.TestCase):
     """CI run 49492720032 (2026-12-15): jdk@17 and jdk@11 for x86_64 stopped at the Apache Maven tarball of
     repo1.maven.org with "HTTP Error 429: Too Many Requests" - a rate limit of Maven Central for the runners, answered
