@@ -53,7 +53,9 @@ the documented error. Every other check (the refused calls) must still pass, and
 call a warning, which the API returns without the job log.
 
 ``--runner sandbox-ai-podman`` and ``--runner sandbox-ai-bwrap`` (with ``--sandbox-ai DIR``, a
-checkout) start the server the way sandbox-ai does instead: its own ``mcp.image_command`` for
+checkout) start the server the way sandbox-ai does instead: the run line of its network plan (``mcp.server_network``,
+then ``mcp.connection_command``: a server with network behind ``mcp_egress.py``'s guard, which gives it its DNS and its
+way out; ``mcp.image_command`` of the plan or, before network plans, of the definition for an older checkout) for
 the image, or its ``mcp_rootfs`` for the rootfs archive (``--rootfs FILE --rootfs-meta FILE``:
 checked against the SHA-256, unpacked, run per connection with bwrap), with what of the catalog entry their run
 line takes (server_options: ``"pid1": "server"`` of the ``server.json`` beside the spec, so exec runs as PID 1 there
@@ -61,7 +63,10 @@ as under ``mcp add``: Podman without ``--init``, ``bwrap --as-pid-1``). ``--runn
 is sandbox-ai's Podman run line on a host without Podman's init binary (catatonit; SANDBOX_AI_INIT_BINARY=none for
 sandbox-ai's hostinit): the image must be started without ``--init``, on the init it brings itself (its ENTRYPOINT:
 tini), or as its own PID 1 ("pid1": "server"); a run line with ``--init``, or sandbox-ai refusing to start it, fails.
-The Podman reports say whether the run line had ``--init`` ("podman_init"). ``--report FILE`` keeps the report;
+The Podman reports say whether the run line had ``--init`` ("podman_init"). A server with network is run as sandbox-ai
+runs it for an agent whose defaults say ``mcp_egress_default: internet`` (a smoke run has no session; a defaults file of
+its own, below XDG_CONFIG_HOME, says so) and keeps out of your network: ``--allow-private ADDRESS`` (repeatable) opens
+an address of this machine, as ``mcp add --allow-private ADDRESS/32`` does, for a server whose target runs there. ``--report FILE`` keeps the report;
 scripts/sign_catalog.py signs a catalog only when the three reports of every server passed (Bubblewrap's where it
 has a rootfs).
 """
@@ -369,18 +374,37 @@ def server_options(spec_path: str) -> dict:
 
 
 def image_command(mcp, definition, name="smoke"):
-    """sandbox-ai's podman run line for DEFINITION: from its network plan (mcp.server_network, the one way a
-    sandbox-ai since 0.1.94 builds it), or from the definition itself for an older checkout."""
+    """What sandbox-ai runs for a connection of DEFINITION: mcp.connection_command of its network plan - the podman
+    run line, for a server with network behind mcp_egress.py's guard, which gives it its DNS (127.0.0.1) and its way
+    out (the bare run line has neither); for an older checkout its run line from the plan (mcp.server_network, since
+    0.1.94) or from the definition itself."""
     if hasattr(mcp, "server_network"):
-        return mcp.image_command(mcp.server_network(name, definition))
+        plan = mcp.server_network(name, definition)
+        if hasattr(mcp, "connection_command"):
+            return mcp.connection_command(plan)
+        return mcp.image_command(plan)
     return mcp.image_command(definition)
+
+
+def internet_defaults(state: str) -> str:
+    """A XDG_CONFIG_HOME below STATE with sandbox-ai's defaults saying that a server with network reaches the internet
+    (mcp_egress_default). sandbox-ai (0.2.81 on) keeps such a server to its session unless they do; a smoke run has no
+    session. sandbox-ai reads the file when the network plan is made and keeps its path in the plan."""
+    config_home = os.path.join(state, "config")
+    os.makedirs(os.path.join(config_home, "sandbox-ai"))
+    with open(os.path.join(config_home, "sandbox-ai", "defaults.json"), "w", encoding="utf-8") as handle:
+        json.dump({"mcp_egress_default": "internet"}, handle)
+    return config_home
 
 
 def sandbox_ai_argv(runner: str, checkout: str, image: str, network: str, mounts, env: dict,
                     rootfs: str | None = None, meta: dict | None = None,
-                    resources: dict | None = None) -> tuple[list[str], dict, dict]:
+                    resources: dict | None = None, allow_private: list | None = None
+                    ) -> tuple[list[str], dict, dict]:
     """(argv, environment, facts) of a server started as sandbox-ai starts it: the image with sandbox-ai's own
-    run line (mcp.image_command), or the rootfs archive checked, unpacked and run with bwrap (mcp_rootfs)."""
+    run line (image_command: for a server with network behind its egress guard), or the rootfs archive checked,
+    unpacked and run with bwrap (mcp_rootfs). *allow_private*: addresses of this machine (ADDRESS/32) the server's
+    own target is on, opened as ``mcp add --allow-private`` does (the guard keeps a server out of your network)."""
     import tempfile
     state = tempfile.mkdtemp(prefix="smoke-sandbox-ai-")
     if runner == NO_HOST_INIT:
@@ -390,6 +414,8 @@ def sandbox_ai_argv(runner: str, checkout: str, image: str, network: str, mounts
         # Podman: rootless podman keeps its images below XDG_DATA_HOME too, and a fresh one would not hold the image
         # the workflow has just pulled ("image not known").
         os.environ.setdefault("XDG_DATA_HOME", os.path.join(state, "data"))
+    if network in ("full", "allowlist"):
+        os.environ["XDG_CONFIG_HOME"] = internet_defaults(state)
     mcp = load_module(os.path.join(checkout, "sandbox", "mcp.py"), "sandbox_ai_mcp_for_smoke")
     known = getattr(mcp, "IMAGE_KEYS", None)  # a checkout before cpus or tmp were limits: the others
     resources = {key: value for key, value in (resources or {}).items() if known is None or key in known}
@@ -397,6 +423,8 @@ def sandbox_ai_argv(runner: str, checkout: str, image: str, network: str, mounts
     definition = {"network": "full" if network in ("full", "allowlist") else "none", "env": sorted(env),
                   "mounts": [{"target": target, "host": host, "mode": "rw" if writable else "ro"}
                              for host, target, writable in mounts], **(resources or {})}
+    if allow_private and definition["network"] != "none":
+        definition["allow_private"] = list(allow_private)
     environment = {**os.environ, **env}
     if runner in ("sandbox-ai-podman", NO_HOST_INIT):
         definition = mcp.validated_image({**definition, "image": image}, "smoke")
@@ -520,6 +548,9 @@ def main(argv=None) -> int:
     parser.add_argument("--runner", choices=list(RUNNERS), default="axross",
                         help="whose run line starts the server (default: axross's)")
     parser.add_argument("--sandbox-ai", help="a sandbox-ai checkout, for the sandbox-ai runners")
+    parser.add_argument("--allow-private", action="append", default=[], metavar="ADDRESS",
+                        help="an address of this machine the server's own target is on, opened to a sandbox-ai "
+                        "runner's server with network as mcp add --allow-private ADDRESS/32 does (repeatable)")
     parser.add_argument("--rootfs", help="the rootfs archive (sandbox-ai-bwrap)")
     parser.add_argument("--rootfs-meta", help="its rootfs-<name>.json: sha256, entrypoint, user, workdir, env")
     parser.add_argument("--report", help="write the report to this file as well")
@@ -579,7 +610,9 @@ def main(argv=None) -> int:
         try:
             argv, environment, facts = sandbox_ai_argv(opts.runner, opts.sandbox_ai, opts.image, network, mounts,
                                                        substitute(spec.get("env", {}), variables, missing),
-                                                       opts.rootfs, meta, {**resources, **server_options(opts.spec)})
+                                                       opts.rootfs, meta, {**resources, **server_options(opts.spec)},
+                                                       allow_private=[f"{address}/{128 if ':' in address else 32}"
+                                                                      for address in opts.allow_private] or None)
         except ValueError as exc:
             # sandbox-ai refused to start it (no-host-init: an image without an init of its own): a failed report
             report = {"name": name, "image": opts.image, "network": network, "runner": opts.runner, **resources,

@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -28,6 +29,24 @@ SHA = "cd" * 32
 IMAGE = f"ghcr.io/c0decave/sandbox-ai-mcp-duckduckgo@{DIGEST}"
 # Where sandbox-ai reads this catalog (sandbox/mcp.py CATALOGS): the files at the top of branch main.
 RAW = "https://raw.githubusercontent.com/c0decave/sandbox-ai-mcp/main/"
+
+
+_SAVED_INIT = None
+
+
+def setUpModule():
+    """sandbox-ai's run line takes Podman's --init from the host's catatonit and refuses an image without an init of
+    its own when there is none (Debian's and Ubuntu's podman do not install it). These tests build run lines, they
+    start nothing: name the binary (SANDBOX_AI_INIT_BINARY is taken as given) unless the caller set one."""
+    global _SAVED_INIT
+    _SAVED_INIT = os.environ.get("SANDBOX_AI_INIT_BINARY")
+    if _SAVED_INIT is None:
+        os.environ["SANDBOX_AI_INIT_BINARY"] = "/usr/libexec/podman/catatonit"
+
+
+def tearDownModule():
+    if _SAVED_INIT is None:
+        os.environ.pop("SANDBOX_AI_INIT_BINARY", None)
 
 
 def load_sandbox_ai():
@@ -323,16 +342,13 @@ class SmokeWithSandboxAi(unittest.TestCase):
         """Rootless podman keeps its images below XDG_DATA_HOME: the Podman runner must not point it at a fresh
         folder, or the image the workflow pulled is "not known" there."""
         smoke = load("smoke_test")
-        before = os.environ.pop("XDG_DATA_HOME", None)
-        try:
+        with mock.patch.dict(os.environ):  # (the runner sets XDG_CONFIG_HOME too: put back with the rest)
+            os.environ.pop("XDG_DATA_HOME", None)
             image = f"ghcr.io/c0decave/sandbox-ai-mcp-duckduckgo@{DIGEST}"
             _, env, _ = smoke.sandbox_ai_argv("sandbox-ai-podman", os.environ["SANDBOX_AI_CHECKOUT"], image,
                                               "allowlist", [], {})
             self.assertNotIn("XDG_DATA_HOME", os.environ)
             self.assertNotIn("XDG_DATA_HOME", env)
-        finally:
-            if before is not None:
-                os.environ["XDG_DATA_HOME"] = before
 
     def test_the_run_lines_are_sandbox_ais(self):
         import hashlib
@@ -341,11 +357,16 @@ class SmokeWithSandboxAi(unittest.TestCase):
         import tempfile
         smoke = load("smoke_test")
         checkout = os.environ["SANDBOX_AI_CHECKOUT"]
+        patcher = mock.patch.dict(os.environ)
+        patcher.start()
+        self.addCleanup(patcher.stop)
         tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, True)
         os.environ["XDG_DATA_HOME"] = str(tmp / "data")
         image = f"ghcr.io/c0decave/sandbox-ai-mcp-duckduckgo@{DIGEST}"
         argv, env, facts = smoke.sandbox_ai_argv("sandbox-ai-podman", checkout, image, "allowlist", [], {"K": "v"})
-        self.assertEqual(argv[:2], ["podman", "run"])
+        # (a server with network: behind sandbox-ai's egress guard, then its podman run line)
+        self.assertEqual(argv[argv.index("--") + 1:][:2], ["podman", "run"])
         for flag in ("--cap-drop=ALL", "--read-only", "--security-opt=no-new-privileges", "--env=K"):
             self.assertIn(flag, argv)
         self.assertEqual(argv[-1], image)

@@ -3,7 +3,9 @@ failure, or an upstream service's rate limit, does not keep the others out of th
 
 smoke_test.py runs against a stand-in container engine (its run line, the environment through --env-file=/dev/fd/N)
 that starts a small stdlib MCP server, or a real server of this repository when its requirements are installed."""
+import contextlib
 import importlib.util
+import io
 import json
 import os
 from pathlib import Path
@@ -450,10 +452,16 @@ class BubblewrapEgress(unittest.TestCase):
             self.skipTest("a sandbox-ai before network plans")
         definition = {"network": "full", "env": [], "mounts": [], "rootfs": {
             "path": "/tree", "sha256": "a" * 64, "entrypoint": ["/srv"], "user": 10001, "workdir": "/tmp", "env": {}}}
-        egress = mcp.server_network("smoke", definition).get("egress")
+        with mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": smoke.internet_defaults(tempfile.mkdtemp())}):
+            egress = mcp.server_network("smoke", definition).get("egress")
         if egress is None and not hasattr(mcp, "egress_of"):
             self.skipTest("a sandbox-ai before egress rules")
-        self.assertEqual(egress["kind"], "internet")
+        # (egress-all: the session's, or - where the defaults say internet, as the smoke's do - the internet, as the
+        # guard reads them for each connection)
+        self.assertEqual(egress["kind"], "session")
+        guard = smoke.load_module(os.path.join(os.environ["SANDBOX_AI_CHECKOUT"], "sandbox", "mcp_egress.py"),
+                                  "mcp_egress_for_egress")
+        self.assertEqual(guard.resolved(egress)["kind"], "internet")
 
 
 class EgressRefused(unittest.TestCase):
@@ -592,6 +600,195 @@ class WorkflowCatalogOfWhatPassed(unittest.TestCase):
         self.assertIn("result-${{ matrix.server }}.json", image.split("- name: Result", 1)[1])
         start = image.split("- name: Start with the hardened run line", 1)[1].split("- name:", 1)[0]
         self.assertIn("--list-only", start)
+
+
+class FakeMcp:
+    """A stand-in for sandbox-ai's mcp.py: what the smoke asks of it is recorded."""
+
+    IMAGE_KEYS = None
+
+    def __init__(self, with_plan=True, with_connection=True):
+        self.calls = []
+        if with_plan:
+            self.server_network = self._server_network
+        if with_connection:
+            self.connection_command = self._connection_command
+
+    def validated_image(self, definition, where):
+        return definition
+
+    def image_command(self, plan_or_definition):
+        self.calls.append(("image_command", plan_or_definition))
+        return ["podman", "run", "--image-command"]
+
+    def _server_network(self, name, definition):
+        self.calls.append(("server_network", name, definition))
+        return {"server": name, "definition": definition, "egress": None}
+
+    def _connection_command(self, plan):
+        self.calls.append(("connection_command", plan))
+        return ["python3", "-I", "mcp_egress.py", "--", "podman", "run", "--connection-command"]
+
+
+class RunLineFromThePlan(unittest.TestCase):
+    """What sandbox-ai runs for a connection is mcp.connection_command of the server's network plan (mcp.server_network):
+    a server with network runs behind mcp_egress.py's guard, which gives it its DNS and its way out (the bare podman
+    run line has neither: crt.sh was not resolved in the smoke runs of sandbox-ai 0.2.81's code). An older checkout:
+    the run line of the plan (before connection_command), of the definition itself (before network plans)."""
+
+    def test_the_run_line_is_the_connection_command_of_the_plan(self):
+        mcp = FakeMcp()
+        definition = {"network": "full", "image": "i"}
+        self.assertEqual(smoke.image_command(mcp, definition, "duckduckgo")[-1], "--connection-command")
+        self.assertEqual([call[0] for call in mcp.calls], ["server_network", "connection_command"])
+        self.assertEqual(mcp.calls[0][1:], ("duckduckgo", definition))
+        self.assertEqual(mcp.calls[1][1]["server"], "duckduckgo", "the plan, not the definition")
+
+    def test_a_checkout_without_connection_command_gets_the_run_line_of_the_plan(self):
+        mcp = FakeMcp(with_connection=False)
+        self.assertEqual(smoke.image_command(mcp, {"network": "none"})[-1], "--image-command")
+        self.assertEqual([call[0] for call in mcp.calls], ["server_network", "image_command"])
+        self.assertEqual(mcp.calls[1][1]["server"], "smoke", "a plan (server_network's)")
+
+    def test_a_checkout_before_network_plans_gets_the_run_line_of_the_definition(self):
+        mcp = FakeMcp(with_plan=False, with_connection=False)
+        definition = {"network": "none"}
+        self.assertEqual(smoke.image_command(mcp, definition)[-1], "--image-command")
+        self.assertEqual(mcp.calls, [("image_command", definition)])
+
+    def run_podman(self, network, **options):
+        """(the fake mcp, argv, environment, XDG_CONFIG_HOME while it ran) of the Podman runner."""
+        mcp = FakeMcp()
+        with mock.patch.object(smoke, "load_module", return_value=mcp), \
+                mock.patch.dict(os.environ, {"XDG_DATA_HOME": tempfile.mkdtemp()}):
+            argv, env, _ = smoke.sandbox_ai_argv("sandbox-ai-podman", "/checkout", "image", network, [], {},
+                                                 **options)
+            config_home = os.environ.get("XDG_CONFIG_HOME")
+        return mcp, argv, env, config_home
+
+    def test_the_podman_runner_starts_the_connection_command(self):
+        mcp, argv, _, _ = self.run_podman("full")
+        self.assertEqual(argv[-1], "--connection-command")
+        self.assertEqual(mcp.calls[0][2]["network"], "full")
+
+    def test_a_server_with_network_goes_to_the_internet(self):
+        """sandbox-ai 0.2.81 keeps an MCP server of the network egress-all to its session unless your defaults say
+        internet (mcp_egress_default): a smoke run has no session, so crt.sh was not even resolved. The smoke says
+        internet in a defaults file of its own (below XDG_CONFIG_HOME, which sandbox-ai reads); no network: none."""
+        for network in ("full", "allowlist"):
+            with self.subTest(network=network):
+                before = os.environ.get("XDG_CONFIG_HOME")
+                _, _, env, config_home = self.run_podman(network)
+                defaults = Path(env["XDG_CONFIG_HOME"]) / "sandbox-ai" / "defaults.json"
+                self.assertEqual(json.loads(defaults.read_text()), {"mcp_egress_default": "internet"})
+                self.assertEqual(config_home, env["XDG_CONFIG_HOME"], "set where sandbox-ai reads it")
+                self.assertNotEqual(config_home, before)
+        before = os.environ.get("XDG_CONFIG_HOME")
+        _, _, env, config_home = self.run_podman("none")
+        self.assertEqual(config_home, before)
+        self.assertEqual(env.get("XDG_CONFIG_HOME"), before)
+
+    def run_bwrap(self, network, **options):
+        plans = []
+        mcp, written = BubblewrapEgress().fake_checkout(plans)
+        meta = {"sha256": "a" * 64, "entrypoint": ["/srv"], "user": 10001}
+        with mock.patch.object(smoke, "load_module", return_value=mcp), \
+                mock.patch.dict(os.environ, {"XDG_DATA_HOME": tempfile.mkdtemp()}):
+            _, env, _ = smoke.sandbox_ai_argv("sandbox-ai-bwrap", "/checkout", "image", network, [], {},
+                                              "rootfs.tar.gz", meta, **options)
+        return plans, env
+
+    def test_a_bubblewrap_server_with_network_goes_to_the_internet_too(self):
+        _, env = self.run_bwrap("full")
+        defaults = Path(env["XDG_CONFIG_HOME"]) / "sandbox-ai" / "defaults.json"
+        self.assertEqual(json.loads(defaults.read_text()), {"mcp_egress_default": "internet"})
+
+    def test_a_local_target_is_opened_as_a_pentester_opens_it(self):
+        """sandbox-ai's egress guard keeps a server with network out of your network: a server whose own target runs on
+        this machine gets that address allowed (mcp add --allow-private ADDRESS/32) in its definition."""
+        mcp, _, _, _ = self.run_podman("full", allow_private=["172.17.0.1/32"])
+        self.assertEqual(mcp.calls[0][2]["allow_private"], ["172.17.0.1/32"])
+        mcp, _, _, _ = self.run_podman("full")
+        self.assertNotIn("allow_private", mcp.calls[0][2], "no target: nothing of your network")
+        mcp, _, _, _ = self.run_podman("none", allow_private=["172.17.0.1/32"])
+        self.assertNotIn("allow_private", mcp.calls[0][2], "no network, nothing to allow")
+
+    def test_the_bubblewrap_definition_gets_the_local_target_too(self):
+        plans, _ = self.run_bwrap("full", allow_private=["::1/128"])
+        self.assertEqual(plans[0]["allow_private"], ["::1/128"])
+
+    def test_the_target_comes_from_the_command_line(self):
+        """--allow-private ADDRESS (repeatable) becomes ADDRESS/32 (/128 for an IPv6 address)."""
+        seen = {}
+
+        def fake_argv(runner, checkout, image, network, mounts, env, rootfs=None, meta=None, resources=None,
+                      allow_private=None):
+            seen["allow_private"] = allow_private
+            raise ValueError("stop here")
+
+        spec = Path(tempfile.mkdtemp()) / "smoke.json"
+        self.addCleanup(shutil.rmtree, spec.parent, True)
+        spec.write_text(json.dumps({"name": "x", "network": "full", "calls": []}))
+        base = ["--runner", "sandbox-ai-podman", "--sandbox-ai", "/checkout", "--image", "i", "--spec", str(spec)]
+        with mock.patch.object(smoke, "sandbox_ai_argv", fake_argv), contextlib.redirect_stdout(io.StringIO()):
+            smoke.main(base + ["--allow-private", "10.88.0.1", "--allow-private", "fd00::1"])
+            self.assertEqual(seen["allow_private"], ["10.88.0.1/32", "fd00::1/128"])
+            smoke.main(base)
+            self.assertIsNone(seen["allow_private"])
+
+
+@unittest.skipUnless(os.environ.get("SANDBOX_AI_CHECKOUT"), "needs SANDBOX_AI_CHECKOUT (a sandbox-ai checkout)")
+class RunLineOfSandboxAi(unittest.TestCase):
+    """The same with sandbox-ai's own code (mcp.py of the checkout): its guard in front of a server with network."""
+
+    def setUp(self):
+        patcher = mock.patch.dict(os.environ, {"SANDBOX_AI_INIT_BINARY": "/usr/libexec/podman/catatonit",
+                                               "XDG_DATA_HOME": tempfile.mkdtemp()})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.checkout = os.environ["SANDBOX_AI_CHECKOUT"]
+        self.image = f"ghcr.io/c0decave/sandbox-ai-mcp-duckduckgo@{DIGEST}"
+
+    @staticmethod
+    def guard_config(argv):
+        import base64
+        return json.loads(base64.urlsafe_b64decode(argv[argv.index("--internal-egress-guard") + 1]))
+
+    def test_a_server_with_network_runs_behind_sandbox_ais_egress_guard(self):
+        argv, _, _ = smoke.sandbox_ai_argv("sandbox-ai-podman", self.checkout, self.image, "full", [], {})
+        self.assertEqual(argv[1:4], ["-I", str(Path(self.checkout) / "sandbox" / "mcp_egress.py"),
+                                     "--internal-egress-guard"], argv[:4])
+        self.assertEqual(argv[argv.index("--") + 1:argv.index("--") + 3], ["podman", "run"])
+        config = self.guard_config(argv)
+        self.assertEqual(json.loads(Path(config["defaults"]).read_text()), {"mcp_egress_default": "internet"})
+        egress = smoke.load_module(str(Path(self.checkout) / "sandbox" / "mcp_egress.py"), "mcp_egress_for_smoke")
+        self.assertEqual(egress.resolved(config)["kind"], "internet", "as the guard reads it for each connection")
+        argv, _, _ = smoke.sandbox_ai_argv("sandbox-ai-podman", self.checkout, self.image, "none", [], {})
+        self.assertEqual(argv[:2], ["podman", "run"], "no network: no guard")
+
+    def test_the_local_target_reaches_the_guard(self):
+        argv, _, _ = smoke.sandbox_ai_argv("sandbox-ai-podman", self.checkout, self.image, "full", [], {},
+                                           allow_private=["172.17.0.1/32"])
+        self.assertEqual(self.guard_config(argv)["allow_private"], ["172.17.0.1/32"])
+        argv, _, _ = smoke.sandbox_ai_argv("sandbox-ai-podman", self.checkout, self.image, "full", [], {})
+        self.assertEqual(self.guard_config(argv)["allow_private"], [], "no target: nothing of your network")
+
+
+class WorkflowRunner(unittest.TestCase):
+    def test_the_runner_has_what_the_run_lines_need(self):
+        """catatonit (Podman's --init, from the host), nftables (the egress guard loads rules into a namespace), and no
+        Microsoft package source (it answered 403 and broke apt)."""
+        workflow = (ROOT / ".github/workflows/build.yml").read_text()
+        step = workflow.split("- name: Bubblewrap, slirp4netns, pasta", 1)[1].split("\n      - name:", 1)[0]
+        for package in ("bubblewrap", "slirp4netns", "passt", "catatonit", "nftables"):
+            self.assertRegex(step, rf"apt-get install [^\n]*\b{package}\b")
+        self.assertIn("/etc/apt/sources.list.d/microsoft-prod", step)
+        self.assertLess(step.index("microsoft-prod"), step.index("apt-get update"), "removed before apt reads it")
+
+    def test_the_toolchain_runner_leaves_the_microsoft_source_out_too(self):
+        workflow = (ROOT / ".github/workflows/toolchains.yml").read_text()
+        step = workflow.split("- name: Bubblewrap, xz, gpg", 1)[1].split("\n      - name:", 1)[0]
+        self.assertLess(step.index("microsoft-prod"), step.index("apt-get update"))
 
 
 if __name__ == "__main__":

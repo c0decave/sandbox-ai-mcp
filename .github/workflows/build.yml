@@ -339,14 +339,19 @@ jobs:
           grep -q '^def image_command' sandbox-ai/sandbox/mcp.py
           git -C sandbox-ai log -1 --format='sandbox-ai %H %s'
 
-      - name: Bubblewrap, slirp4netns, pasta
+      - name: Bubblewrap, slirp4netns, pasta, catatonit, nftables
         if: github.event_name != 'pull_request'
         run: |
+          # catatonit: Podman's --init, which sandbox-ai's run line takes from the host for an image without an init of
+          # its own (Ubuntu's podman does not pull it in; without it sandbox-ai refuses such a server).
+          # nftables: sandbox-ai's egress guard loads a server's rules into its namespace (nft, nsenter).
+          # The runner's Microsoft package source is not needed and has answered 403: left out.
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
           # Three tries; what apt said goes into an annotation (readable through the API, unlike the logs).
           ok=0
           for attempt in 1 2 3; do
             if sudo apt-get update -q >apt.log 2>&1 && \
-               sudo apt-get install -y -q bubblewrap slirp4netns passt >>apt.log 2>&1; then ok=1; break; fi
+               sudo apt-get install -y -q bubblewrap slirp4netns passt catatonit nftables >>apt.log 2>&1; then ok=1; break; fi
             sleep 30
           done
           if [ "$ok" != 1 ]; then

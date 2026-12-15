@@ -115,6 +115,8 @@ jobs:
           persist-credentials: false
       - name: Bubblewrap, xz, gpg
         run: |
+          # The runner's Microsoft package source is not needed and has answered 403 (it broke apt): left out.
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
           ok=0
           for attempt in 1 2 3; do
             if sudo apt-get update -q >apt.log 2>&1 && \
