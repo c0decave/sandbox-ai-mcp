@@ -192,6 +192,13 @@ class SmokeTest(unittest.TestCase):
         server = (ROOT / "servers/duckduckgo/src/server.py").read_text()
         self.assertIn('f"DuckDuckGo answered HTTP {response.status_code} (rate limited? retry later)"', server)
 
+    def test_the_osint_asn_lookup_names_ripes_timeout(self):
+        # CI run 49499098281 (2026-12-15): stat.ripe.net did not answer in the server's time: "timed out talking to
+        # stat.ripe.net, try again" - an upstream that is busy, retried like its 429 (as domain_whois does for rdap)
+        call = next(c for c in json.loads((ROOT / "servers/osint-mcp/smoke.json").read_text())["calls"]
+                    if c["tool"] == "asn_lookup")
+        self.assertIn("timed out talking to stat.ripe.net", call["upstream_limited"])
+
     def test_a_rate_limit_that_ends_is_retried_and_passes(self):
         status, report = self.run_smoke(self.spec(limited=2))
         self.assertEqual(status, 0, report)

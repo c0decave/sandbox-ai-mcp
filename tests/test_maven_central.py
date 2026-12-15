@@ -365,5 +365,55 @@ class TheServers(unittest.TestCase):
         self.assertNotIn("fat jar", image_job)
 
 
+
+class FetchLimits(unittest.TestCase):
+    """CI run 49499098281 (2026-12-15): cfr's check stopped at "https://repo1.maven.org/maven2/org/benf/cfr/0.152/
+    cfr-0.152.jar: HTTP Error 429: Too Many Requests" - Maven Central limits the runners. fetch waits what Retry-After
+    says, and a jar of Maven Central that stays limited is read from Google's mirror of Maven Central (the same
+    files under the same path); its bytes are compared with the pins and checksums as before."""
+
+    JAR = "https://repo1.maven.org/maven2/org/benf/cfr/0.152/cfr-0.152.jar"
+    MIRROR = "https://maven-central.storage-download.googleapis.com/maven2/org/benf/cfr/0.152/cfr-0.152.jar"
+
+    def opened(self, answers):
+        import email.message
+        import urllib.error
+        from unittest import mock
+        asked, waits = [], []
+
+        def urlopen(request, timeout=None):
+            url = request.full_url
+            asked.append(url)
+            answer = answers(url)
+            if isinstance(answer, int):
+                headers = email.message.Message()
+                headers["Retry-After"] = "7"
+                raise urllib.error.HTTPError(url, answer, "limited", headers, io.BytesIO(b""))
+            return io.BytesIO(answer)
+        patches = [mock.patch.object(maven_central.urllib.request, "urlopen", urlopen),
+                   mock.patch.object(maven_central.time, "sleep", waits.append)]
+        for patch in patches:
+            patch.start()
+            self.addCleanup(patch.stop)
+        return asked, waits
+
+    def test_a_limited_central_jar_comes_from_googles_mirror(self):
+        asked, waits = self.opened(lambda url: 429 if "repo1.maven.org" in url else b"jar")
+        self.assertEqual(maven_central.fetch(self.JAR), b"jar")
+        self.assertEqual(asked[-1], self.MIRROR)
+        self.assertIn(7, waits)  # Retry-After was waited
+
+    def test_a_404_at_central_is_a_404_not_asked_elsewhere(self):
+        asked, _ = self.opened(lambda url: 404)
+        self.assertIsNone(maven_central.fetch(self.JAR))
+        self.assertEqual(asked, [self.JAR])
+
+    def test_another_repository_has_no_mirror(self):
+        url = "https://dl.google.com/dl/android/maven2/com/android/tools/smali/smali/3.0.9/smali-3.0.9.jar"
+        asked, _ = self.opened(lambda u: 429)
+        with self.assertRaises(maven_central.Problem):
+            maven_central.fetch(url)
+        self.assertEqual(set(asked), {url})
+
 if __name__ == "__main__":
     unittest.main()

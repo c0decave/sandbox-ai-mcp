@@ -71,25 +71,45 @@ class Problem(ValueError):
     """What is wrong, as text."""
 
 
+CENTRAL_MIRROR = "https://maven-central.storage-download.googleapis.com/maven2"  # Google's mirror of Maven Central
+LIMITED = (408, 429, 500, 502, 503, 504)
+
+
 def fetch(url: str) -> bytes | None:
-    """The bytes at *url* (``None`` for a 404), three tries, at most MAX_SIZE."""
-    last: Exception | None = None
-    for attempt in range(3):
-        try:
-            request = urllib.request.Request(url, headers={"User-Agent": "sandbox-ai-mcp-ci"})
-            with urllib.request.urlopen(request, timeout=60) as answer:  # noqa: S310 - https URLs checked by callers
-                data = answer.read(MAX_SIZE + 1)
-            if len(data) > MAX_SIZE:
-                raise Problem(f"{url}: larger than {MAX_SIZE} bytes")
-            return data
-        except urllib.error.HTTPError as error:
-            if error.code == 404:
-                return None
-            last = error
-        except (urllib.error.URLError, TimeoutError, OSError) as error:
-            last = error
-        time.sleep(5 * (attempt + 1))
-    raise Problem(f"{url}: {last}")
+    """The bytes at *url* (``None`` for a 404), at most MAX_SIZE: four tries, waiting what Retry-After says (else 5,
+    10, 15 s); a Maven Central URL that stays limited (429, 5xx, no answer) is read from Google's mirror of Maven
+    Central, the same file under the same path (CI run 49499098281: Maven Central's 429 for the runners). The bytes
+    are compared with the pins and the published checksums by the caller, wherever they came from."""
+    places = [url]
+    if url.startswith(REPOSITORY + "/"):
+        places.append(CENTRAL_MIRROR + url[len(REPOSITORY):])
+    problems = []
+    for place in places:
+        last: Exception | None = None
+        for attempt in range(4):
+            wait = 5 * (attempt + 1)
+            try:
+                request = urllib.request.Request(place, headers={"User-Agent": "sandbox-ai-mcp-ci"})
+                with urllib.request.urlopen(request, timeout=60) as answer:  # noqa: S310 - https URLs checked by callers
+                    data = answer.read(MAX_SIZE + 1)
+                if len(data) > MAX_SIZE:
+                    raise Problem(f"{place}: larger than {MAX_SIZE} bytes")
+                return data
+            except urllib.error.HTTPError as error:
+                if error.code == 404:
+                    return None
+                last = error
+                if error.code not in LIMITED:
+                    break
+                after = (error.headers or {}).get("Retry-After", "")
+                if str(after).strip().isdigit():
+                    wait = min(int(str(after).strip()), 300)
+            except (urllib.error.URLError, TimeoutError, OSError) as error:
+                last = error
+            if attempt < 3:
+                time.sleep(wait)
+        problems.append(f"{place}: {last}")
+    raise Problem("; ".join(problems))
 
 
 def maven_url(coordinate: str, repository: str = REPOSITORY) -> str:

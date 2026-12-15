@@ -40,7 +40,8 @@
       "timeout": 120,
       "upstream_limited": [
         "stat.ripe.net returned 429",
-        "stat.ripe.net returned 503"
+        "stat.ripe.net returned 503",
+        "timed out talking to stat.ripe.net"
       ]
     },
     {
