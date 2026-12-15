@@ -16,3 +16,30 @@ allprojects {
         }
     }
 }
+
+// Maven Central through Google's mirror of it (the same files under the same paths): Maven Central answers the CI
+// runners with 429 for every POM (CI run 49499098281, 1 h 37 min of retries). The mirror is the first repository of
+// the plugins (the plugin portal's own redirect goes to Maven Central), and every Maven Central repository the build
+// names - in the settings or a project, now or later - reads the mirror instead. What the build takes is still checked
+// by check_dependencies.py against the pinned and published hashes.
+def sandboxAiCentralMirror = "https://maven-central.storage-download.googleapis.com/maven2/"
+def sandboxAiCentralHosts = ["repo.maven.apache.org", "repo1.maven.org"]
+def sandboxAiMirrored = { repositories ->
+    repositories.withType(org.gradle.api.artifacts.repositories.MavenArtifactRepository).configureEach { repo ->
+        if (repo.url?.host in sandboxAiCentralHosts) {
+            repo.url = sandboxAiCentralMirror
+        }
+    }
+}
+beforeSettings { settings ->
+    settings.pluginManagement.repositories.maven { url = sandboxAiCentralMirror; name = "MavenCentralMirror" }
+    // (a list that is no longer empty drops Gradle's default: the plugin portal named after the mirror, for the
+    // plugin markers only it has)
+    settings.pluginManagement.repositories.gradlePluginPortal()
+    sandboxAiMirrored(settings.pluginManagement.repositories)
+    sandboxAiMirrored(settings.dependencyResolutionManagement.repositories)
+}
+allprojects {
+    sandboxAiMirrored(buildscript.repositories)
+    sandboxAiMirrored(repositories)
+}

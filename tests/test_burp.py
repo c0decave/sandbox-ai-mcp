@@ -454,6 +454,20 @@ class GradleDownloads(unittest.TestCase):
         self.assertGreaterEqual(self.number("org.gradle.internal.network.retry.max.attempts"), 4)
         self.assertGreaterEqual(self.number("org.gradle.internal.network.retry.initial.backOff"), 3000)
 
+    def test_maven_central_is_read_from_googles_mirror(self):
+        # CI run 49499098281: even 4 runs with longer waits met Maven Central's 429 for every POM (1 h 37 min); the
+        # build reads Maven Central through Google's mirror of it (the same files, the same paths), first for the
+        # plugins and in place of every Maven Central repository the build names
+        script = (ROOT / "servers" / "burp" / "runtime-deps.init.gradle").read_text()
+        mirror = "https://maven-central.storage-download.googleapis.com/maven2/"
+        self.assertIn(mirror, script)
+        self.assertIn("beforeSettings", script)
+        self.assertIn("pluginManagement", script)
+        self.assertIn("dependencyResolutionManagement", script)
+        for host in ("repo.maven.apache.org", "repo1.maven.org"):
+            self.assertIn(host, script)
+        self.assertIn("configureEach", script)
+
     def test_the_build_runs_again_a_limited_number_of_times_with_longer_waits(self):
         loop = re.search(r"for attempt in ([0-9 ]+); do (.*?);\s+done", self.build)
         self.assertIsNotNone(loop, "no loop around gradle")
