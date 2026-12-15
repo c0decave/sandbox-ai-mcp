@@ -44,12 +44,23 @@ RUN git init --quiet /src \
  && rm -rf .git libs gradle/wrapper gradlew gradlew.bat src/test plugins .agents .github \
  && cd /build && unzip -q gradle-9.2.0-bin.zip && rm gradle-9.2.0-bin.zip
 # The shadow jar only (no embedProxyJar). The JDK 21 above is the toolchain: no JDK is downloaded (foojay off).
-# No daemon, no build cache, no configuration cache: one clean build.
+# No daemon, no build cache, no configuration cache: one clean build. Maven Central answers the runners' shared
+# addresses with 429 now and then (CI run 49492720000, 2026-12-15: the plugins' POMs of this build). Gradle retries a
+# 429 only 3 times, 1 and 2 seconds apart, and then drops the repository for the build: the -D properties make it wait
+# 5, 10, 20 and 40 seconds (repository) and 3, 6 and 12 seconds (each download) before it gives up, and the build as a
+# whole runs again up to 4 times, 60, 120 and 180 seconds apart, with what Gradle has downloaded kept in
+# GRADLE_USER_HOME. Every attempt is the same build; the checks after the loop are the same.
 ENV GRADLE_USER_HOME=/build/gradle-home
 RUN cd /src \
- && /build/gradle-9.2.0/bin/gradle --no-daemon --no-build-cache --no-configuration-cache --console=plain \
-      -Porg.gradle.java.installations.auto-download=false -Porg.gradle.java.installations.auto-detect=true \
-      --init-script /build/runtime-deps.init.gradle shadowJar sandboxAiRuntimeDeps \
+ && for attempt in 1 2 3 4; do \
+      /build/gradle-9.2.0/bin/gradle --no-daemon --no-build-cache --no-configuration-cache --console=plain \
+        -Dorg.gradle.internal.repository.max.tentatives=5 -Dorg.gradle.internal.repository.initial.backoff=5000 \
+        -Dorg.gradle.internal.network.retry.max.attempts=4 -Dorg.gradle.internal.network.retry.initial.backOff=3000 \
+        -Porg.gradle.java.installations.auto-download=false -Porg.gradle.java.installations.auto-detect=true \
+        --init-script /build/runtime-deps.init.gradle shadowJar sandboxAiRuntimeDeps && break; \
+      test "$attempt" -lt 4 || exit 1; \
+      sleep $((attempt * 60)); \
+    done \
  && ls build/libs/*.jar | tee /tmp/jars \
  && test "$(wc -l < /tmp/jars)" = 1 \
  && cp "$(cat /tmp/jars)" /build/burp-mcp-all.jar \

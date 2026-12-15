@@ -426,10 +426,55 @@ class Netty(unittest.TestCase):
         self.assertIn(version, self.provenance)
 
     def test_the_build_checks_every_netty_jar(self):
-        build = re.search(r"RUN cd /src\s+&& /build/gradle-9\.2\.0/bin/gradle .*", self.dockerfile).group(0)
+        build = re.search(r"RUN cd /src .*/build/gradle-9\.2\.0/bin/gradle .*", self.dockerfile).group(0)
         self.assertIn("grep -q \"^io\\.netty:netty-handler:${NETTY_VERSION} \" build/runtime-deps.txt", build)
         self.assertIn("! grep '^io\\.netty:' build/runtime-deps.txt | grep -v -F \":${NETTY_VERSION} \"", build)
         self.assertLess(build.index("check_dependencies.py"), build.index("NETTY_VERSION"))
+
+
+class GradleDownloads(unittest.TestCase):
+    """CI run 49492720000 (2026-12-15): the image failed in `gradle shadowJar sandboxAiRuntimeDeps` with "Received
+    status code 429 from server: Too Many Requests" from repo.maven.apache.org (Maven Central's rate limit for the
+    runners) for the plugins and POMs of the build. Gradle retries a 429, but 3 times with 1 and 2 seconds between and
+    then drops the repository for the build; the build waits longer, and runs again a limited number of times (what
+    Gradle has downloaded stays in GRADLE_USER_HOME)."""
+
+    def setUp(self):
+        self.dockerfile = (ROOT / "servers" / "burp" / "Dockerfile").read_text().replace("\\\n", "")
+        self.build = re.search(r"RUN cd /src .*/build/gradle-9\.2\.0/bin/gradle .*", self.dockerfile).group(0)
+
+    def number(self, name):
+        found = re.search(rf"-D{re.escape(name)}=(\d+)", self.build)
+        self.assertIsNotNone(found, f"-D{name} is not set")
+        return int(found.group(1))
+
+    def test_gradle_waits_longer_and_tries_more_often_for_a_429(self):
+        self.assertGreaterEqual(self.number("org.gradle.internal.repository.max.tentatives"), 5)
+        self.assertGreaterEqual(self.number("org.gradle.internal.repository.initial.backoff"), 5000)
+        self.assertGreaterEqual(self.number("org.gradle.internal.network.retry.max.attempts"), 4)
+        self.assertGreaterEqual(self.number("org.gradle.internal.network.retry.initial.backOff"), 3000)
+
+    def test_the_build_runs_again_a_limited_number_of_times_with_longer_waits(self):
+        loop = re.search(r"for attempt in ([0-9 ]+); do (.*?);\s+done", self.build)
+        self.assertIsNotNone(loop, "no loop around gradle")
+        attempts = loop.group(1).split()
+        self.assertEqual(attempts, [str(n) for n in range(1, len(attempts) + 1)])
+        self.assertTrue(3 <= len(attempts) <= 6, attempts)
+        body = loop.group(2)
+        self.assertIn("/build/gradle-9.2.0/bin/gradle", body)
+        self.assertIn("&& break", body)
+        self.assertRegex(body, r"sleep \$\(\(attempt \* \d+\)\)")
+        self.assertIn(f'test "$attempt" -lt {len(attempts)} || exit 1', body)  # the last failure fails the build
+
+    def test_what_the_build_checks_comes_after_the_loop(self):
+        self.assertLess(self.build.index("done"), self.build.index("check_dependencies.py"))
+        self.assertLess(self.build.index("done"), self.build.index("NETTY_VERSION"))
+
+    def test_every_attempt_is_the_same_clean_build(self):
+        for flag in ("--no-daemon", "--no-build-cache", "--no-configuration-cache",
+                     "-Porg.gradle.java.installations.auto-download=false",
+                     "--init-script /build/runtime-deps.init.gradle", "shadowJar sandboxAiRuntimeDeps"):
+            self.assertEqual(self.build.count(flag), 1, flag)
 
 
 if __name__ == "__main__":

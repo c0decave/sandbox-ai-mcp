@@ -131,6 +131,16 @@ processes, files, environment, class loading, URLs and sockets: nothing but `jav
   catalog's `full` (the internet, never your LAN or this host) - for the targets and for the
   activation; a target in your network needs `--network lan` or `--allow-private` (your choice, said with a warning).
 
+## Build retries (2026-12-15)
+
+CI run 49492720000: `gradle shadowJar sandboxAiRuntimeDeps` stopped with "Received status code 429 from server: Too
+Many Requests" from repo.maven.apache.org for the POMs of the build's plugins (Maven Central's rate limit for the
+runners). Gradle retries a 429 3 times, 1 and 2 seconds apart, and then drops the repository for the build. The
+`Dockerfile` raises its waits (`-Dorg.gradle.internal.repository.max.tentatives=5`, `...initial.backoff=5000`,
+`-Dorg.gradle.internal.network.retry.max.attempts=4`, `...initial.backOff=3000`) and runs the same build up to 4 times,
+60, 120 and 180 seconds apart. Nothing about what is built or checked changes: the jar, the Maven Central check of
+every runtime jar and the Netty checks come after the loop.
+
 ## Open (said in the report; for the lead)
 
 - The Gradle plugins and the Kotlin compiler are trusted by TLS, not pinned by hash. Pinning them needs a
