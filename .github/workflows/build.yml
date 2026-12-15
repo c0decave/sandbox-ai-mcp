@@ -293,8 +293,8 @@ jobs:
         run: |
           sha=$(sha256sum "endpoint-files-${SERVER}/SHA256SUMS" | cut -c1-12)
           tag="files-${SERVER}-${sha}"
-          if gh release view "$tag" >/dev/null 2>&1; then echo "$tag is there already"; exit 0; fi
-          gh release create "$tag" --title "$tag" --target "${GITHUB_SHA}" \
+          # (scripts/gh_publish.py: made and uploaded with retries; a release that has the files is left as it is)
+          python3 scripts/gh_publish.py "$tag" --title "$tag" --target "${GITHUB_SHA}" \
             --notes "The files ${{ steps.tags.outputs.image }}@${{ steps.push.outputs.digest }} hands out (servers/${SERVER}/server.json endpoint files), built from the reviewed source; SHA256SUMS lists them." \
             endpoint-files-${SERVER}/*
 
@@ -442,13 +442,10 @@ jobs:
           asset="rootfs-${{ matrix.server }}.tar.gz"
           # Named after its hash: a release that has the archive already holds these very bytes (published releases
           # cannot be changed, so it is never uploaded again). What gh says goes into an annotation.
-          if gh release view "$tag" --json assets --jq '.assets[].name' 2>/dev/null | grep -qxF "$asset"; then
-            echo "$tag has $asset already"
-            exit 0
-          fi
-          if ! out=$( { gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --title "$tag" \
+          # (scripts/gh_publish.py: made and uploaded with retries - GitHub's API answers 500 under ~60 jobs at once)
+          if ! out=$(python3 scripts/gh_publish.py "$tag" --title "$tag" --target "${GITHUB_SHA}" \
                  --notes "The rootfs of ${{ steps.tags.outputs.image }}@${{ steps.push.outputs.digest }} for Bubblewrap (sandbox-ai mcp add --backend bwrap)." \
-                 --target "${GITHUB_SHA}"; } 2>&1 && gh release upload "$tag" "rootfs-out/$asset" --clobber 2>&1 ); then
+                 "rootfs-out/$asset" 2>&1); then
             text=$(printf '%s' "$out" | tail -n 8 | cut -c1-300 | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g')
             echo "::error title=rootfs of ${{ matrix.server }} not published::$text"
             exit 1
@@ -528,7 +525,7 @@ jobs:
         run: |
           tar -czf ci-digests.tar.gz ci-digests
           tag="ci-catalog-$RUN_ID"
-          gh release create "$tag" --prerelease --title "$tag" --target "$GITHUB_SHA" \
+          python3 scripts/gh_publish.py "$tag" --prerelease --title "$tag" --target "$GITHUB_SHA" \
             --notes "Unsigned catalog of CI run $RUN_ID, for scripts/sign_catalog.py (docs/SIGNING.md)." \
             catalog.json rootfs.json digests.json ci-digests.tar.gz
           # older ones go (only the newest run is signed)

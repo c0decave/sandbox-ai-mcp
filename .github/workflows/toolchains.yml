@@ -195,13 +195,10 @@ jobs:
           case "$tag/$asset" in toolchain-*-"${ARCH}"-*/toolchain-*-"${ARCH}".tar.xz) ;; *) echo "::error::unexpected $url"; exit 1 ;; esac
           mkdir -p upload && cp "out/toolchain-${NAME}-${ARCH}.tar.xz" "upload/$asset"
           # Named after its hash: a release that has the archive already holds these very bytes.
-          if gh release view "$tag" --json assets --jq '.assets[].name' 2>/dev/null | grep -qxF "$asset"; then
-            echo "$tag has $asset already"
-            exit 0
-          fi
-          if ! out=$( { gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --title "$tag" \
+          # (scripts/gh_publish.py: made and uploaded with retries; a release that has the archive is left as it is)
+          if ! out=$(python3 scripts/gh_publish.py "$tag" --title "$tag" --target "${GITHUB_SHA}" \
                  --notes "The toolchain ${NAME} for ${ARCH}, mounted read-only by sandbox-ai (sandbox-ai toolchain add ${NAME}). Its upstream sources: toolchains.json." \
-                 --target "${GITHUB_SHA}"; } 2>&1 && gh release upload "$tag" "upload/$asset" --clobber 2>&1 ); then
+                 "upload/$asset" 2>&1); then
             text=$(printf '%s' "$out" | tail -n 8 | cut -c1-300 | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g')
             echo "::error title=${NAME} ${ARCH} not published::$text"
             exit 1
@@ -257,7 +254,7 @@ jobs:
         run: |
           tar -czf ci-toolchains.tar.gz ci-toolchains
           tag="ci-toolchains-$RUN_ID"
-          gh release create "$tag" --prerelease --title "$tag" --target "$GITHUB_SHA" \
+          python3 scripts/gh_publish.py "$tag" --prerelease --title "$tag" --target "$GITHUB_SHA" \
             --notes "Unsigned toolchains.json of CI run $RUN_ID, for scripts/sign_toolchains.py (docs/TOOLCHAINS.md)." \
             toolchains.json ci-toolchains.tar.gz
           gh release list --limit 100 --json tagName -q '.[].tagName' | grep '^ci-toolchains-' | grep -vx "$tag" \
