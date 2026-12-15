@@ -6,9 +6,12 @@ dependency) as a library, ONE WORKER PROCESS PER CALL (this file with --worker):
 a call that runs over its time limit is ended with its process, and nothing of one call stays for the next. The worker
 uses yt-dlp only to read: skip_download, no files written (no info JSON, subtitles, thumbnails or archive; no cache
 directory), no cookies, no .netrc or netrc command, no config files (the library reads none), no plugins (plugin
-folders empty and YTDLP_NO_PLUGINS), no external JavaScript runtime and no remote components (YouTube's JS challenges
-are then not solved: formats may be missing, metadata and subtitles are not affected), no post-processors, no external
-downloaders; yt-dlp's self-update exists only in its command line, which is not used.
+folders empty and YTDLP_NO_PLUGINS), no remote components, no post-processors, no external downloaders; yt-dlp's
+self-update exists only in its command line, which is not used. YouTube's JavaScript challenges (signature and "n"
+parameter, without which YouTube answers "Failed to extract any player response") are solved locally: yt-dlp runs
+the one JavaScript runtime it is given, deno at DENO_PATH, as `deno run --no-prompt --no-remote --no-lock --no-config
+-` without any allow flag (no file, network, environment or process access), feeding the solver scripts of the
+yt-dlp-ejs package (installed by hash) and YouTube's player script on stdin. Nothing is fetched for that.
 
 Every name yt-dlp looks up goes through the worker's guard on socket.getaddrinfo: only public addresses come back
 (loopback, private, link-local, CGNAT, multicast and reserved ones are dropped; a name with none left fails), so
@@ -39,6 +42,7 @@ import urllib.parse
 
 WORKER_SECONDS = 50.0                 # one call's worker (clients give up after 60 s)
 SOCKET_SECONDS = 15                   # yt-dlp's socket timeout
+DENO_PATH = "/opt/deno/deno"          # the image's JavaScript runtime for YouTube's challenges (a path, no search)
 MAX_LINES = 400                       # lines of one answer
 MAX_CHARS = 24_000                    # characters of one answer
 MAX_LINE_CHARS = 2_000
@@ -162,7 +166,9 @@ def ydl_options(logger, **extra) -> dict:
         "writesubtitles": False, "writeautomaticsub": False, "writeinfojson": False, "writethumbnail": False,
         "writedescription": False, "getcomments": False, "consoletitle": False, "check_formats": False,
         "ignore_no_formats_error": True, "socket_timeout": SOCKET_SECONDS, "retries": 1, "extractor_retries": 1,
-        "fragment_retries": 0, "js_runtimes": {}, "remote_components": [], "usenetrc": False,
+        "fragment_retries": 0, "remote_components": [], "usenetrc": False,
+        # the one JavaScript runtime yt-dlp may run (YouTube's challenges); no other, no remote solver scripts
+        "js_runtimes": {"deno": {"path": DENO_PATH}},
         "lazy_playlist": True, "playlistend": MAX_ENTRIES, "extract_flat": "in_playlist",
         # the system's CA store (Debian's ca-certificates; SSL_CERT_FILE where the operator set one), not certifi's
         "compat_opts": {"no-certifi"},
@@ -280,12 +286,14 @@ def worker_main() -> None:
 
 
 def run_worker(request: dict, seconds: float | None = None) -> dict:
-    """One worker process for REQUEST: an empty environment but HOME, LANG and the CA variables (yt-dlp's networking
-    honours proxy variables: none is passed), killed after SECONDS."""
+    """One worker process for REQUEST: an empty environment but HOME, LANG, deno's settings and the CA variables
+    (yt-dlp's networking honours proxy variables: none is passed), killed after SECONDS."""
     seconds = WORKER_SECONDS if seconds is None else seconds
     home = os.environ.get("HOME") or "/tmp"
     home = home if os.path.isdir(home) else "/"
-    env = {"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8", "HOME": home, "YTDLP_NO_PLUGINS": "1"}
+    env = {"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8", "HOME": home, "YTDLP_NO_PLUGINS": "1",
+           # deno (yt-dlp passes the worker's environment on to it): no update check, no prompt, its cache below HOME
+           "DENO_NO_UPDATE_CHECK": "1", "DENO_NO_PROMPT": "1", "DENO_DIR": os.path.join(home, "deno")}
     # trust anchors the operator configured for this container (a TLS-inspecting egress), nothing else
     env.update({k: os.environ[k] for k in ("SSL_CERT_FILE", "SSL_CERT_DIR") if os.environ.get(k)})
     process = subprocess.Popen([sys.executable, "-I", "-u", os.path.abspath(__file__), "--worker"],

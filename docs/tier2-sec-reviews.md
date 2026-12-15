@@ -59,6 +59,7 @@ reviewed.
 | Found and closed | plugins load from config folders and every `sys.path` entry by default (`plugin_dirs` emptied, `YTDLP_NO_PLUGINS`); `js_runtimes` defaults to looking for deno (`{}`); the cache writes YouTube data to `~/.cache` (`cachedir: False`); the generic extractor fetches any URL and follows a page's redirects and embeds (a guard on `socket.getaddrinfo` in the worker keeps public addresses only); a hang of an extractor (one worker process per call, killed at 50 s) |
 | Verification | tests 12/12 here, among them yt-dlp itself against a page on the loopback (metadata and the subtitle text) and the guard refusing it; smoke 7/10 here (TED and the refusals; YouTube is reset by this sandbox's egress) |
 | Risks left | the extractors parse hostile pages (in the worker, no secrets, nothing written); YouTube without a JavaScript runtime and from CI addresses is unproven; yt-dlp's 211,292 lines of extractors were searched, not read |
+| Update 2026-12-15 | CI (job 152521785233): YouTube answered "Failed to extract any player response" without a JavaScript runtime; the image now carries **deno 2.9.8** (release zip by SHA-256, 2026-10-21) and **yt-dlp-ejs 0.8.0** (wheel by hash, 2026-03-17), `js_runtimes` = deno at `/opt/deno/deno` only, `remote_components` still `[]`. yt-dlp runs deno with no `--allow-*` flag and `--no-remote` (no file, network, environment or process access; PROVENANCE.md) |
 | Effort | 2 h |
 
 ## onion search - added (own server, pending)

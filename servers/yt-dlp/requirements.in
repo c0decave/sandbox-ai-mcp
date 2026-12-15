@@ -1,4 +1,6 @@
 mcp==1.30.0
-# yt-dlp without extras: pure Python, no dependency (its own urllib networking; no requests, curl-cffi, websockets,
-# yt-dlp-ejs or deno)
+# yt-dlp without extras: pure Python, no dependency (its own urllib networking; no requests, curl-cffi or websockets).
+# The solver scripts for YouTube's JavaScript challenges come from yt-dlp-ejs (the version yt-dlp 2026.10.26 pins,
+# the 'default' extra's choice, taken alone: nothing else of that extra), run by deno in the image
 yt-dlp==2026.10.26
+yt-dlp-ejs==0.8.0

@@ -6,6 +6,7 @@ the worker end to end against a page served on the loopback (yt-dlp's generic ex
 subtitle track; the guard is opened for the loopback in this test only) and the guard refusing the same page."""
 from __future__ import annotations
 
+import datetime
 import http.server
 import importlib.util
 import json
@@ -112,6 +113,14 @@ class Offline(unittest.TestCase):
         self.assertEqual(self.m._clock(3723.5), "1:02:03")
         self.assertEqual(self.m._clock(65), "1:05")
 
+    def test_yt_dlp_is_given_the_deno_in_the_image_and_no_remote_component(self):
+        """CI run job 152521785233 (2026-12-15): without a JavaScript runtime YouTube answered 'Failed to extract any
+        player response'. yt-dlp gets deno from /opt/deno/deno (a path, no search of PATH) and may fetch nothing."""
+        options = self.m.ydl_options(self.m._Quiet())
+        self.assertEqual(self.m.DENO_PATH, "/opt/deno/deno")
+        self.assertEqual(options["js_runtimes"], {"deno": {"path": "/opt/deno/deno"}})
+        self.assertEqual(options["remote_components"], [])
+
     def test_a_video_and_a_playlist_described(self):
         video = {"title": "T", "channel": "C", "channel_url": "https://x/c", "extractor_key": "Youtube", "id": "abc",
                  "webpage_url": "https://x/v", "upload_date": "20240102", "duration": 125, "view_count": 1234567,
@@ -153,9 +162,14 @@ class Offline(unittest.TestCase):
                 mock.patch.dict(os.environ, {"HOME": folder, "SECRET_TOKEN": "x", "HTTPS_PROXY": "http://p:1",
                                              "SSL_CERT_FILE": "/etc/ca.pem"}):
             answer = self.m.run_worker({"op": "env"})
-            self.assertEqual(sorted(answer["env"]), ["HOME", "LANG", "PATH", "SSL_CERT_FILE", "YTDLP_NO_PLUGINS"]
-                             if "LC_CTYPE" not in answer["env"] else
-                             ["HOME", "LANG", "LC_CTYPE", "PATH", "SSL_CERT_FILE", "YTDLP_NO_PLUGINS"])
+            names = ["DENO_DIR", "DENO_NO_PROMPT", "DENO_NO_UPDATE_CHECK", "HOME", "LANG", "PATH", "SSL_CERT_FILE",
+                     "YTDLP_NO_PLUGINS"]
+            self.assertEqual(sorted(answer["env"]), names if "LC_CTYPE" not in answer["env"]
+                             else sorted(names + ["LC_CTYPE"]))
+            # the JavaScript runtime that solves YouTube's challenges: no update check, no prompt, a cache folder
+            # of its own below the worker's home
+            self.assertEqual((answer["env"]["DENO_NO_UPDATE_CHECK"], answer["env"]["DENO_NO_PROMPT"]), ("1", "1"))
+            self.assertEqual(answer["env"]["DENO_DIR"], os.path.join(folder, "deno"))
             self.assertEqual(answer["cwd"], folder)
             started = time.monotonic()
             with self.assertRaises(self.m.Refused) as caught:
@@ -273,13 +287,16 @@ class Packaging(unittest.TestCase):
         self.assertTrue(lock.startswith(shared), "the shared lock, then yt-dlp")
         self.assertEqual(lock[len(shared):], "yt-dlp==2026.10.26 \\\n    --hash=sha256:a05c5b5d8562f7e8a62f5334348b406"
                                              "af4930d56d3a65f8021d14af0e22339ae\n    # via -r servers/yt-dlp/"
+                                             "requirements.in\nyt-dlp-ejs==0.8.0 \\\n    --hash=sha256:79300e5fca7f937a1eeede"
+                                             "11f0456862c1b41107ce1d726871e0207424f4bdb4 \\\n    --hash=sha256:d5fa1639f63b5c4a"
+                                             "f8d932495f60689d5370f1a095782c944f7f62a303eb104e\n    # via -r servers/yt-dlp/"
                                              "requirements.in\n")
         dockerfile = (FOLDER / "Dockerfile").read_text()
         self.assertIn("rm -f /opt/venv/bin/yt-dlp", dockerfile)
         self.assertIn('ENTRYPOINT ["/usr/bin/tini", "-s", "--", "/opt/venv/bin/python", "-I", "-u", '
                       '"/opt/mcp/server.py"]', dockerfile)
         source = (FOLDER / "src" / "server.py").read_text()
-        for setting in ('"skip_download": True', '"cachedir": False', '"js_runtimes": {}', '"remote_components": []',
+        for setting in ('"skip_download": True', '"cachedir": False', '"remote_components": []',
                         '"usenetrc": False', "plugin_dirs.value = []", '"compat_opts": {"no-certifi"}'):
             self.assertIn(setting, source)
         for absent in ("cookiefile", "cookiesfrombrowser", "netrc_cmd", "postprocessors", "external_downloader",
@@ -287,6 +304,92 @@ class Packaging(unittest.TestCase):
             self.assertNotIn(absent, source)
         entry = json.loads((FOLDER / "server.json").read_text())
         self.assertEqual(entry["network"], "full")
+
+    # Pin rule: third-party releases only when at least 14 days old on the day they are pinned.
+    PINNED_ON = datetime.date(2026, 12, 15)
+    DENO_RELEASED = datetime.date(2026, 10, 21)       # v2.9.8 (2.9.9 of 2026-12-09 is too new)
+    EJS_RELEASED = datetime.date(2026, 3, 17)         # yt-dlp-ejs 0.8.0 (0.9.0 of 2026-12-05 is too new)
+    DENO_SHA256 = "e890975bc2549807bbcc0b584ffafda72cc7c93349dd99c80483dd784f6c4609"
+
+    def test_deno_is_pinned_by_version_and_checksum_and_old_enough(self):
+        dockerfile = (FOLDER / "Dockerfile").read_text()
+        self.assertIn("ARG DENO_VERSION=2.9.8\n", dockerfile)
+        self.assertIn(f"ARG DENO_SHA256={self.DENO_SHA256}\n", dockerfile)
+        self.assertIn("ADD --checksum=sha256:${DENO_SHA256} https://github.com/denoland/deno/releases/download/"
+                      "v${DENO_VERSION}/deno-x86_64-unknown-linux-gnu.zip /opt/deno/deno.zip", dockerfile)
+        self.assertIn(f"released {self.DENO_RELEASED.isoformat()}", dockerfile)
+        self.assertGreaterEqual((self.PINNED_ON - self.DENO_RELEASED).days, 14)
+        self.assertIn("/opt/deno/deno", dockerfile)
+        for line in dockerfile.splitlines():
+            self.assertNotIn("DENO_INSTALL", line)
+            self.assertNotIn("deno.land/install", line)
+        # unpacked with the image's Python (no unzip), made executable, no download left behind, version checked
+        self.assertIn("python3 -I -m zipfile -e /opt/deno/deno.zip /opt/deno", dockerfile)
+        self.assertIn("rm -f /opt/deno/deno.zip", dockerfile)
+        self.assertIn("/opt/deno/deno --version | grep -q '^deno 2.9.8 '", dockerfile)
+        # no update check, no prompt, a cache folder of its own
+        for setting in ("DENO_NO_UPDATE_CHECK=1", "DENO_NO_PROMPT=1", "DENO_DIR=/tmp/deno"):
+            self.assertIn(setting, dockerfile)
+        # the image has no run permission for deno beyond the defaults: no --allow-* anywhere
+        self.assertNotIn("--allow", dockerfile)
+        self.assertNotIn("--allow", (FOLDER / "src" / "server.py").read_text())
+
+    def test_the_challenge_solver_is_the_package_by_hash_never_a_remote_component(self):
+        self.assertIn("yt-dlp-ejs==0.8.0", (FOLDER / "requirements.in").read_text())
+        lock = (FOLDER / "requirements.txt").read_text()
+        block = lock[lock.index("yt-dlp-ejs==0.8.0 \\"):]
+        self.assertIn("--hash=sha256:79300e5fca7f937a1eeede11f0456862c1b41107ce1d726871e0207424f4bdb4", block)
+        self.assertIn("--hash=sha256:d5fa1639f63b5c4af8d932495f60689d5370f1a095782c944f7f62a303eb104e", block)
+        self.assertIn("# via -r servers/yt-dlp/requirements.in", block)
+        self.assertGreaterEqual((self.PINNED_ON - self.EJS_RELEASED).days, 14)
+        dockerfile = (FOLDER / "Dockerfile").read_text()
+        self.assertIn(f"yt-dlp-ejs 0.8.0 (PyPI, released {self.EJS_RELEASED.isoformat()};", dockerfile)
+        self.assertIn("--require-hashes", dockerfile)
+        self.assertIn('assert yt_dlp_ejs.version == "0.8.0"', dockerfile)
+        source = (FOLDER / "src" / "server.py").read_text()
+        for absent in ("ejs:github", "ejs:npm", "youtube-ejs"):
+            self.assertNotIn(absent, source)
+        self.assertIn('"remote_components": []', source)
+
+    def test_nothing_claims_any_more_that_there_is_no_javascript_runtime(self):
+        for name in ("Dockerfile", "src/server.py", "server.json", "requirements.in"):
+            text = (FOLDER / name).read_text()
+            self.assertNotIn("no JavaScript runtime", text, name)
+            self.assertNotIn("without a JavaScript runtime", text, name)
+            self.assertNotIn("no external JavaScript runtime", text, name)
+        dockerfile = (FOLDER / "Dockerfile").read_text()
+        self.assertIn("deno 2.9.8 without permissions", dockerfile)
+        self.assertIn("no downloads, no plugins, no remote components", dockerfile)
+        self.assertIn("deno", json.loads((FOLDER / "server.json").read_text())["description"])
+
+    def test_licences_and_provenance_of_deno_and_the_solver(self):
+        licences = {p.name: p.read_text() for p in (FOLDER / "LICENSES").iterdir()}
+        self.assertIn("deno-MIT.txt", licences)
+        self.assertIn("Copyright 2018-2026 the Deno authors", licences["deno-MIT.txt"])
+        self.assertIn("MIT License", licences["deno-MIT.txt"])
+        ejs = licences["yt-dlp-ejs-Unlicense-MIT-ISC.txt"]
+        for part in ("Unlicense", "meriyah", "ISC License", "astring", "MIT"):
+            self.assertIn(part, ejs)
+        provenance = (FOLDER / "PROVENANCE.md").read_text()
+        for fact in ("deno 2.9.8", self.DENO_SHA256, "2026-10-21", "yt-dlp-ejs", "0.8.0", "2026-03-17",
+                     "79300e5fca7f937a1eeede11f0456862c1b41107ce1d726871e0207424f4bdb4", "--no-remote",
+                     "no `--allow-*`"):
+            self.assertIn(fact, provenance)
+        dockerfile = (FOLDER / "Dockerfile").read_text()
+        self.assertIn('org.opencontainers.image.licenses="MIT AND Unlicense AND ISC"', dockerfile)
+
+    def test_the_smoke_spec_keeps_the_youtube_calls(self):
+        calls = json.loads((FOLDER / "smoke.json").read_text())["calls"]
+        youtube = [c for c in calls if "dQw4w9WgXcQ" in json.dumps(c["arguments"]) or c["tool"] == "search_videos"
+                   and "rick astley" in c["arguments"].get("query", "")]
+        self.assertEqual([c["tool"] for c in youtube if not c.get("expect_error")],
+                         ["get_video_info", "get_subtitles", "search_videos"])
+        for call in youtube:
+            if not call.get("expect_error"):
+                self.assertIn("Sign in to confirm you", call["upstream_limited"])
+                # the missing-runtime failure is no 'upstream limit': it must fail the smoke test
+                self.assertFalse(any("JavaScript runtime" in m or "player response" in m
+                                     for m in call["upstream_limited"]))
 
 
 if __name__ == "__main__":
