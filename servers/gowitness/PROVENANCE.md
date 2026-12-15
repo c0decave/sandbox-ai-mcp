@@ -6,9 +6,9 @@
 | gowitness | sensepost/gowitness **3.2.2** (GPL-3.0), tag `3.2.2`, commit `601c84367aaf26eae7d1b5181b70633cb662cf66` (GitHub release of 2026-10-11, commit of 2026-10-11), built from source in the image with `gowitness-chromedp-only.patch` and ten files removed (below) |
 | Go modules | the release's `go.mod`/`go.sum` (95 modules); `go mod download` and `go mod verify` check every archive against `go.sum`. 43 of them are linked after the reduction, each listed with its licence under `/usr/share/doc/sandbox-ai-mcp-gowitness/modules` in the image |
 | Go toolchain | `golang:1.26-trixie` (Go 1.26.10) by digest, build stage only |
-| Browser | Debian `chromium` `156.0.8078.114-1~deb13u1` (trixie-security), not a download, so apt verifies the browser (the same version `servers/playwright` pins) |
+| Browser | Debian `chromium` `156.0.8078.149-1~deb13u1` (trixie-security), not a download, so apt verifies the browser (the same version `servers/playwright` pins) |
 | Python packages | `mcp==1.30.0` and its dependencies, hash-locked in `requirements.txt` (byte-identical to `servers/web-fetch`) |
-| Debian packages | `python3=3.13.5-1` (`python3-venv=3.13.5-1` only to build the venv, then purged), `chromium=156.0.8078.114-1~deb13u1`, `ca-certificates=20250419+deb13u1`, `fonts-liberation=1:2.1.5-3`, `tini=0.19.0-3+b8` |
+| Debian packages | `python3=3.13.5-1` (`python3-venv=3.13.5-1` only to build the venv, then purged), `chromium=156.0.8078.149-1~deb13u1`, `ca-certificates=20250419+deb13u1`, `fonts-liberation=1:2.1.5-3`, `tini=0.19.0-3+b8` |
 | Base image | the `debian:trixie-slim` digest in `Dockerfile` (the one the other servers use) |
 
 **Pinning rule:** 3.2.2 is gowitness's newest release, published on 2026-10-11, 32 days before this review
@@ -17,6 +17,12 @@ release. The Debian versions are those of the trixie and trixie-security indexes
 install` refuses a version the archive no longer has, so a superseded `chromium` (trixie-security keeps only the
 newest) stops the CI build with apt's message: then take the new version from `apt-cache policy chromium` in the
 pinned base, here and in `servers/playwright`.
+
+**Chromium 156.0.8078.149-1~deb13u1 (2026-12-15):** the security release of 2026-12-10 (DSA-6705-1; built 2026-12-10, 5 days old),
+a Debian package of the pinned trixie archive, which the pinning rule exempts (`docs/CANDIDATES.md`). trixie-security
+keeps only the newest `chromium`, so the pin before it (156.0.8078.114-1~deb13u1) stopped the CI build (run 49492720000) with
+"Version … was not found". The old pin was not kept: its release had been gone from the archive, and
+snapshot.debian.org would have kept a browser with the advisories of DSA-6681-1 and DSA-6705-1 open.
 
 **Chromium 156.0.8078.114-1~deb13u1 (2026-11-28):** the security release of 2026-11-27 (DSA-6667-1,
 CVE-2026-134401), taken under the security exception of the 14-day rule: trixie-security keeps only the newest

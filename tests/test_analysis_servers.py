@@ -965,6 +965,40 @@ class Playwright(unittest.TestCase):
             self.assertIn(value.group(1), provenance, f"{arg} is not in PROVENANCE.md")
 
 
+class ChromiumPin(unittest.TestCase):
+    """playwright, chrome-devtools and gowitness take the same Debian chromium: trixie-security keeps only the newest
+    one, so a superseded pin stops all three builds at once (CI of 2026-11-28 and of 2026-12-15, run 49492720000:
+    "Version '156.0.8078.149-1~deb13u1' for 'chromium' was not found"). One pin, said where each image is documented."""
+
+    SERVERS = ("playwright", "chrome-devtools", "gowitness")
+
+    def pin(self, server):
+        text = (ROOT / "servers" / server / "Dockerfile").read_text()
+        return re.search(r"^ARG CHROMIUM_VERSION=(\S+)$", text, re.M).group(1)
+
+    def test_the_three_images_pin_the_same_chromium(self):
+        self.assertEqual({self.pin(server) for server in self.SERVERS}, {self.pin("playwright")})
+
+    def test_it_is_a_security_release_of_trixie(self):
+        self.assertRegex(self.pin("playwright"), r"^\d+(\.\d+){3}-1~deb13u\d+$")
+
+    def test_it_is_not_older_than_the_one_trixie_security_had_on_2026_12_15(self):
+        """156.0.8078.149-1~deb13u1 (DSA-6705-1, built 2026-12-10) replaced 156.0.8078.114 in trixie-security: the
+        pin before it was gone from the archive (CI run 49492720000)."""
+        build = tuple(int(n) for n in re.match(r"^(\d+)\.(\d+)\.(\d+)\.(\d+)-", self.pin("playwright")).groups())
+        self.assertGreaterEqual(build, (156, 0, 8078, 149))
+
+    def test_every_page_that_names_it_names_the_pin(self):
+        pin = self.pin("playwright")
+        for server in self.SERVERS:
+            with self.subTest(server=server):
+                self.assertIn(pin, (ROOT / "servers" / server / "PROVENANCE.md").read_text())
+                self.assertIn(f"# Chromium: the security release {pin} ", (ROOT / "servers" / server / "Dockerfile").read_text())
+        self.assertIn(pin, (ROOT / "servers" / "gowitness" / "LICENSES" / "SOURCES.txt").read_text())
+        named = re.findall(r"chromium` (\d+(?:\.\d+){3}-1~deb13u\d+)", (ROOT / "docs" / "CANDIDATES.md").read_text())
+        self.assertEqual(set(named), {pin})
+
+
 class Gowitness(unittest.TestCase):
     """gowitness built from its pinned commit with only the chromedp scan path; Debian's Chromium; the limits."""
 
