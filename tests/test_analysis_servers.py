@@ -17,6 +17,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 #: Servers that analyse a file the user holds: no network, input mounted read-only.
@@ -37,6 +38,24 @@ def load(name: str):
 
 fixtures = load("fixtures")
 make_catalog = load("make_catalog")
+
+
+_SAVED_INIT = None
+
+
+def setUpModule():
+    """sandbox-ai's run line takes Podman's --init from the host's catatonit and refuses an image without an init of
+    its own when there is none (Debian's and Ubuntu's podman do not install it). These tests build run lines, they
+    start nothing: name the binary (SANDBOX_AI_INIT_BINARY is taken as given) unless the caller set one."""
+    global _SAVED_INIT
+    _SAVED_INIT = os.environ.get("SANDBOX_AI_INIT_BINARY")
+    if _SAVED_INIT is None:
+        os.environ["SANDBOX_AI_INIT_BINARY"] = "/usr/libexec/podman/catatonit"
+
+
+def tearDownModule():
+    if _SAVED_INIT is None:
+        os.environ.pop("SANDBOX_AI_INIT_BINARY", None)
 
 
 def servers() -> list[str]:
@@ -2208,18 +2227,27 @@ class SandboxAiAgrees(unittest.TestCase):
                 self.assertIn("/sandbox-ai/mcp-folders/" + name + "/", mount["host"])
             command = load("smoke_test").image_command(mcp, definition, name)
             self.assertIn("--network=none", command)
-            self.assertIn(f"--volume={tmp}:/work:ro", command)
+            # (":ro" or, since sandbox-ai 0.2.8x, ":ro,bind": a bind mount whatever the folder is)
+            self.assertTrue({f"--volume={tmp}:/work:ro", f"--volume={tmp}:/work:ro,bind"} & set(command), command)
             self.assertIn("--read-only", command)
-            # Without a folder given, the required /work is the start's own workspace (sandbox-ai 0.1.214: MCP folder
-            # defaults, @workspace - one server per workspace), never a host folder sandbox-ai picks
+            # Without a folder given, the required /work is a folder of the start, named by a marker: the session's
+            # exchange folder (sandbox-ai 0.2.8x: "@exchange", an empty folder made for the session that uses the
+            # server) or, before, the start's first workspace ("@workspace", 0.1.214) - never a host folder
+            # sandbox-ai picks
             given_none = mcp.definition_from_entry(entry)
             work = next(m for m in given_none["mounts"] if m["target"] == "/work")
-            self.assertEqual(work["host"], "@workspace")
+            self.assertIn(work["host"], ("@exchange", "@workspace"))
 
     def test_the_smoke_limits_are_a_definition_sandbox_ai_takes(self):
         """A spec's memory and pids go into the definition as `mcp add --memory --pids` puts them there."""
         smoke = load("smoke_test")
         mcp = self.sandbox_ai_mcp()
+        # (a host whose Podman cannot set a limit - no systemd user session, a controller not delegated - leaves it out
+        # of the run line: here every limit is enforceable, it is what the definition says that is looked at)
+        if hasattr(mcp, "unenforced_limits"):
+            patcher = mock.patch.object(mcp, "unenforced_limits", return_value=([], None))
+            patcher.start()
+            self.addCleanup(patcher.stop)
         for name in servers():
             with self.subTest(server=name):
                 resources = smoke.limits(read_json("servers", name, "smoke.json"))
