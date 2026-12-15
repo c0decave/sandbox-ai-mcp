@@ -3,7 +3,10 @@ is pinned and old enough, a download is used only with its pinned hash or a veri
 unpacked without trusting it, the tree's ELF files are held to what the manifest says they need, and only a
 toolchain that passed both smoke tests for exactly its archive enters toolchains.json and is signed. With
 SANDBOX_AI_CHECKOUT naming a sandbox-ai checkout, the entries go through sandbox-ai's own reader and mount code."""
+import contextlib
 import datetime
+import email.message
+import email.utils
 import hashlib
 import importlib.util
 import io
@@ -18,7 +21,10 @@ import sys
 import tarfile
 import tempfile
 import types
+from unittest import mock
 import unittest
+import urllib.error
+import urllib.request
 import zipfile
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -958,6 +964,153 @@ class SevenZip(WithBsdtar):
                             why)
         self.assertTrue(any("smoke_apt must be a list of Debian package names" in problem for problem in
                             tc.problems_of(self.repo.recipe(build=steps, smoke_apt=["g++; rm -rf /"]), TODAY)))
+
+
+class DownloadRetries(unittest.TestCase):
+    """CI run 49492720032 (2026-12-15): jdk@17 and jdk@11 for x86_64 stopped at the Apache Maven tarball of
+    repo1.maven.org with "HTTP Error 429: Too Many Requests" - a rate limit of Maven Central for the runners, answered
+    by the first request. A download is tried again for 429 and the 5xx of a busy server, waiting what the server's
+    Retry-After says (else a backoff that doubles), a limited number of times; its pinned hash is checked as before."""
+
+    URL = "https://repo1.maven.org/maven2/org/apache/maven/apache-maven/3.9.16/apache-maven-3.9.16-bin.tar.gz"
+
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.dir, True)
+        self.target = self.dir / "maven.tar.gz"
+        self.pauses = []
+        said = contextlib.redirect_stderr(io.StringIO())  # the "trying again" lines
+        said.__enter__()
+        self.addCleanup(said.__exit__, None, None, None)
+
+    def answers(self, *answers):
+        """An opener that gives the next of ANSWERS per call: an exception is raised, bytes are the body, a callable
+        (the body's read) is what a half-sent body does."""
+        queue, self.calls = list(answers), []
+
+        def opener(url):
+            self.calls.append(url)
+            answer = queue.pop(0)
+            if isinstance(answer, BaseException):
+                raise answer
+            if callable(answer):
+                body = mock_body(answer)
+                return body
+            return io.BytesIO(answer)
+        return opener
+
+    def http(self, code, retry_after=None):
+        headers = email.message.Message()
+        if retry_after is not None:
+            headers["Retry-After"] = retry_after
+        return urllib.error.HTTPError(self.URL, code, "answer", headers, io.BytesIO(b""))
+
+    def download(self, opener, **more):
+        tc.download(self.URL, self.target, opener, pause=self.pauses.append, **more)
+
+    def test_a_429_is_tried_again_after_what_retry_after_says(self):
+        self.download(self.answers(self.http(429, "7"), self.http(429, "9"), b"maven"))
+        self.assertEqual(self.target.read_bytes(), b"maven")
+        self.assertEqual(len(self.calls), 3)
+        for waited, said in zip(self.pauses, (7, 9)):
+            self.assertGreaterEqual(waited, said)
+            self.assertLessEqual(waited, said * 1.25)
+        self.assertEqual(len(self.pauses), 2)
+
+    def test_retry_after_may_be_a_date(self):
+        now = datetime.datetime(2026, 12, 15, 8, 0, 0, tzinfo=datetime.timezone.utc)
+        later = email.utils.format_datetime(now + datetime.timedelta(seconds=40), usegmt=True)
+        self.download(self.answers(self.http(503, later), b"maven"), now=lambda: now)
+        self.assertEqual(len(self.pauses), 1)
+        self.assertGreaterEqual(self.pauses[0], 40)
+        self.assertLessEqual(self.pauses[0], 50)
+
+    def test_without_retry_after_the_wait_doubles(self):
+        self.download(self.answers(self.http(503), self.http(502), self.http(504), b"maven"))
+        base = tc.DOWNLOAD_BACKOFF
+        for waited, expected in zip(self.pauses, (base, base * 2, base * 4)):
+            self.assertGreaterEqual(waited, expected)
+            self.assertLessEqual(waited, expected * 1.25)
+        self.assertEqual(len(self.pauses), 3)
+
+    def test_a_wait_is_never_longer_than_the_limit(self):
+        self.download(self.answers(self.http(429, "86400"), b"maven"))
+        self.assertLessEqual(self.pauses[0], tc.DOWNLOAD_WAIT_MAX)
+        self.assertGreater(self.pauses[0], 0)
+
+    def test_it_gives_up_after_the_attempts_and_says_why(self):
+        opener = self.answers(*[self.http(429, "1") for _ in range(tc.DOWNLOAD_ATTEMPTS)])
+        with self.assertRaisesRegex(tc.Refused, rf"{re.escape(self.URL)}: HTTP 429 .*{tc.DOWNLOAD_ATTEMPTS} attempts"):
+            self.download(opener)
+        self.assertEqual(len(self.calls), tc.DOWNLOAD_ATTEMPTS)
+        self.assertEqual(len(self.pauses), tc.DOWNLOAD_ATTEMPTS - 1)
+        self.assertFalse(self.target.exists())
+
+    def test_the_attempts_are_limited(self):
+        self.assertGreaterEqual(tc.DOWNLOAD_ATTEMPTS, 4)
+        self.assertLessEqual(tc.DOWNLOAD_ATTEMPTS, 10)
+
+    def test_another_answer_is_not_tried_again(self):
+        for code in (400, 403, 404):
+            with self.subTest(code=code):
+                with self.assertRaises(urllib.error.HTTPError) as caught:
+                    self.download(self.answers(self.http(code), b"maven"))
+                self.assertEqual(caught.exception.code, code)
+                self.assertEqual((len(self.calls), self.pauses), (1, []))
+
+    def test_a_dropped_connection_is_tried_again_and_starts_the_file_over(self):
+        def half(size):
+            raise ConnectionResetError("reset by peer")
+        self.download(self.answers(urllib.error.URLError(TimeoutError("timed out")), half, b"maven"))
+        self.assertEqual(self.target.read_bytes(), b"maven")
+        self.assertEqual(len(self.pauses), 2)
+
+    def test_an_answer_that_is_not_https_is_still_refused_at_once(self):
+        with self.assertRaisesRegex(tc.Refused, "not https"):
+            tc.download("http://example.org/x", self.target, self.answers(b"x"), pause=self.pauses.append)
+        self.assertEqual(self.calls, [])
+
+    def test_the_default_request_names_itself(self):
+        seen = []
+
+        class Answer(io.BytesIO):
+            def __enter__(self):
+                return self
+
+        def urlopen(request, timeout=None):
+            seen.append(request)
+            return Answer(b"maven")
+        with mock.patch.object(tc.urllib.request, "urlopen", urlopen):
+            tc.download(self.URL, self.target, pause=self.pauses.append)
+        self.assertEqual(seen[0].full_url, self.URL)
+        self.assertTrue(seen[0].get_header("User-agent", "").startswith("sandbox-ai-mcp"))
+        self.assertIsNone(seen[0].get_header("Authorization"))  # no token goes to a host named by a recipe (or its redirects)
+
+    def test_a_retried_download_is_still_held_to_its_pinned_hash(self):
+        repo = Repo(self)
+        steps = [{"fetch": "demo.tar.gz", "url": "https://example.org/demo-{version}-{arch}.tar.gz",
+                  "sha256": {"x86_64": hashlib.sha256(b"what is pinned").hexdigest()}, "released": "2026-10-01"},
+                 {"unpack": "demo.tar.gz", "strip": 1}]
+        repo.recipe(build=steps)
+        answers = iter([self.http(429, "1"), b"not what is pinned"])
+
+        def opener(url):
+            answer = next(answers)
+            if isinstance(answer, BaseException):
+                raise answer
+            return io.BytesIO(answer)
+        with mock.patch.object(tc.time, "sleep", self.pauses.append):
+            with self.assertRaisesRegex(tc.Refused, "sha256 .*, pinned is .*: not used"):
+                tc.build("demo", "x86_64", repo.root / "out", today=TODAY, root=repo.root, opener=opener)
+        self.assertEqual(len(self.pauses), 1)
+
+
+def mock_body(read):
+    """A response whose read() is READ: what a body that breaks half-way is."""
+    body = mock.MagicMock()
+    body.__enter__.return_value = body
+    body.read.side_effect = read
+    return body
 
 
 def stat_mode(path):

@@ -164,6 +164,14 @@ for every version alike); the artifact `tc-ID-ARCH` (the entry, both reports `sm
 their archive (and whose required toolchains passed too); every other is named in a warning and left out. The
 artifact `toolchains` holds it with the reports; the pre-release `ci-toolchains-RUN` has the same files.
 
+**Downloads and rate limits.** A download is tried again when the server is busy or limiting (429, 408, 500, 502,
+503, 504) or the connection drops: 6 attempts in all, after the server's `Retry-After` (seconds or a date) or a backoff
+of 5, 10, 20, 40, 80 seconds, never more than 300, with a little random added so the jobs of the matrix do not come
+back together. Any other answer (404, 403) is final, and the pinned size and hash are checked on whatever was
+fetched, as ever. No token is sent: the 429 of CI run 49492720032 (jdk@17 and jdk@11 for x86_64) came from
+repo1.maven.org (the Apache Maven tarball), not from GitHub, and a header sent to a host a recipe names would follow
+the redirects.
+
 ## Signing
 
 As `docs/SIGNING.md` for the MCP catalog, with the same key, after the run of `main`:

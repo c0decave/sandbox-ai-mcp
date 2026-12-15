@@ -67,19 +67,25 @@ from __future__ import annotations
 import argparse
 import contextlib
 import datetime
+import email.utils
 import fnmatch
 import hashlib
+import http.client
 import json
 import lzma
 import os
+import random
 import re
 import shutil
+import ssl
 import stat
 import struct
 import subprocess
 import sys
 import tarfile
 import tempfile
+import time
+import urllib.error
 import urllib.request
 import zipfile
 from pathlib import Path, PurePosixPath
@@ -478,20 +484,93 @@ def problems_of(recipe: dict, today: datetime.date) -> list[str]:
 # --- downloads and signatures ----------------------------------------------------------------------------------
 
 
-def download(url: str, target: Path, opener=None) -> None:
-    opener = opener or (lambda u: urllib.request.urlopen(u, timeout=300))  # noqa: S310 - https only (checked)
+#: A download is tried this many times in all (CI run 49492720032, 2026-12-15: repo1.maven.org answered the Apache Maven
+#: tarball of jdk@17 and jdk@11 with 429 at once: a rate limit of Maven Central for the runners).
+DOWNLOAD_ATTEMPTS = 6
+#: The first wait without a Retry-After, in seconds; it doubles per attempt (5, 10, 20, 40, 80).
+DOWNLOAD_BACKOFF = 5.0
+#: No wait is longer: a server that wants more is not waited for (the job's own limit is 90 minutes).
+DOWNLOAD_WAIT_MAX = 300.0
+#: Up to this much of a wait is added at random, so the many jobs of a matrix that were told the same do not come back
+#: in the same second.
+DOWNLOAD_JITTER = 0.2
+#: The answers of a server that is busy or limiting; any other (404, 403, ...) is final.
+RETRY_STATUS = frozenset({408, 429, 500, 502, 503, 504})
+USER_AGENT = "sandbox-ai-mcp-toolchains (https://github.com/c0decave/sandbox-ai-mcp)"
+
+
+def transient(error: BaseException) -> bool:
+    """Whether a failed download is worth another try: a busy or limiting server, a dropped or timed out connection, a
+    body that stopped half-way. Never a refused certificate, a 404 or a policy refusal of ours."""
+    if isinstance(error, urllib.error.HTTPError):
+        return error.code in RETRY_STATUS
+    if isinstance(error, urllib.error.URLError):
+        return transient(error.reason) if isinstance(error.reason, BaseException) else True
+    if isinstance(error, ssl.SSLCertVerificationError):
+        return False
+    return isinstance(error, (TimeoutError, ConnectionError, ssl.SSLError, http.client.HTTPException))
+
+
+def retry_after(error: BaseException, now) -> float | None:
+    """The seconds the server's Retry-After asks for (a number, or a date), None when it asks for none."""
+    value = error.headers.get("Retry-After") if isinstance(error, urllib.error.HTTPError) and error.headers else None
+    if not value:
+        return None
+    value = value.strip()
+    if re.fullmatch(r"\d+", value):
+        return float(value)
+    try:
+        date = email.utils.parsedate_to_datetime(value)
+    except (TypeError, ValueError):
+        return None
+    if date.tzinfo is None:
+        date = date.replace(tzinfo=datetime.timezone.utc)
+    return max((date - now()).total_seconds(), 0.0)
+
+
+def wait_before(attempt: int, error: BaseException, now) -> float:
+    """The seconds to wait after the failed ATTEMPT (1, 2, ...): what the server asked for, else the doubling backoff;
+    never more than DOWNLOAD_WAIT_MAX, a little longer at random."""
+    asked = retry_after(error, now)
+    wait = asked if asked is not None else DOWNLOAD_BACKOFF * 2 ** (attempt - 1)
+    return min(max(wait, 1.0) * (1 + DOWNLOAD_JITTER * random.random()), DOWNLOAD_WAIT_MAX)
+
+
+def download(url: str, target: Path, opener=None, pause=None, now=None) -> None:
+    """URL into TARGET. A busy or limiting server (429, 5xx), a dropped connection or a body that stops half-way is
+    tried again, DOWNLOAD_ATTEMPTS times in all, after the server's Retry-After or a doubling backoff; the file starts
+    over each time and is gone when the last attempt failed. The pinned hash is checked by the caller, as ever."""
+    opener = opener or (lambda u: urllib.request.urlopen(  # noqa: S310 - https only (checked)
+        urllib.request.Request(u, headers={"User-Agent": USER_AGENT}), timeout=300))
+    pause = pause or time.sleep
+    now = now or (lambda: datetime.datetime.now(datetime.timezone.utc))
     if not url.startswith("https://"):
         raise Refused(f"{url}: not https")
-    size = 0
-    with opener(url) as source, open(target, "wb") as out:
-        while True:
-            chunk = source.read(1 << 20)
-            if not chunk:
-                break
-            size += len(chunk)
-            if size > DOWNLOAD_LIMIT:
-                raise Refused(f"{url}: larger than {DOWNLOAD_LIMIT >> 30} GiB")
-            out.write(chunk)
+    for attempt in range(1, DOWNLOAD_ATTEMPTS + 1):
+        try:
+            size = 0
+            with opener(url) as source, open(target, "wb") as out:
+                while True:
+                    chunk = source.read(1 << 20)
+                    if not chunk:
+                        break
+                    size += len(chunk)
+                    if size > DOWNLOAD_LIMIT:
+                        raise Refused(f"{url}: larger than {DOWNLOAD_LIMIT >> 30} GiB")
+                    out.write(chunk)
+            return
+        except Exception as error:
+            target.unlink(missing_ok=True)
+            if not transient(error):
+                raise
+            what = f"HTTP {error.code} {error.reason}".strip() if isinstance(error, urllib.error.HTTPError) \
+                else f"{type(error).__name__}: {error}"
+            if attempt == DOWNLOAD_ATTEMPTS:
+                raise Refused(f"{url}: {what}, still after {DOWNLOAD_ATTEMPTS} attempts") from None
+            wait = wait_before(attempt, error, now)
+            print(f"{url}: {what}; attempt {attempt} of {DOWNLOAD_ATTEMPTS}, trying again in {wait:.0f} s",
+                  file=sys.stderr, flush=True)
+            pause(wait)
 
 
 def digest(path: Path, kind: str = "sha256") -> str:
