@@ -25,5 +25,9 @@
     "browser_take_screenshot",
     "browser_type",
     "browser_wait_for"
-  ]
+  ],
+  "ask_tools": {
+    "browser_evaluate": "runs JavaScript the agent wrote in the page (code execution)",
+    "browser_run_code_unsafe": "runs code the agent wrote in the page and in Playwright (code execution)"
+  }
 }

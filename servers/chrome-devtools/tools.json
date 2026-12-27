@@ -32,5 +32,8 @@
     "type_text",
     "upload_file",
     "wait_for"
-  ]
+  ],
+  "ask_tools": {
+    "evaluate_script": "runs code the agent wrote in the page (code execution)"
+  }
 }

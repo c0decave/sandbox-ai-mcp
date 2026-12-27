@@ -8,6 +8,11 @@
     "start_job",
     "stop_job"
   ],
+  "ask_tools": {
+    "run_command": "runs a shell command in /work (code execution)",
+    "run_tests": "runs the project's tests: code in /work (code execution)",
+    "start_job": "starts a shell command in the background in /work (code execution)"
+  },
   "write_tools": {
     "run_command": "WRITES: runs a shell command in /work, which can change any file there",
     "start_job": "WRITES: starts a shell command in the background in /work, which can change any file there",
