@@ -80,7 +80,7 @@ jobs:
         # Every recipe's ID (scripts/toolchain.py ids; tests/test_toolchains.py holds this list to it).
         toolchain: [go, go@1.26, python, python@3.13, python@3.12, python@3.11, jdk, jdk@17, jdk@11, zig, cc, node,
                     node@24, node@22, dotnet, rust, rust@1.98, rust@1.97, pyside6, pyside6@6.11,
-                    qt, qt@6.11, art, art-blender, music]
+                    qt, qt@6.11, art, art-blender, music, blood]
         arch: [x86_64, aarch64]
         include:
           - arch: x86_64

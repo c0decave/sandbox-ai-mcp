@@ -51,7 +51,8 @@ Then the checks. Every command of the manifest is a file of the tree. Every ELF 
 architecture is read: its NEEDED libraries must be in the tree, glibc's own, or named in "needs.libraries"; the
 newest GLIBC_x.y version it asks for must not be above "needs.glibc" (null: none at all). Both may be a map by
 architecture (upstream builds aarch64 on a newer system than x86_64): the entry of each holds its own. Files matching "optional"
-(GUI parts, test data) are measured but only noted. A release younger than 14 days on DATE is refused.
+(GUI parts, test data) are measured but only noted. A release younger than 14 days on DATE is refused (AGE_EXEMPT: the
+names the user exempted, blood - their newest release is pinned at once).
 
 `check` validates every toolchain.json without downloading: the keys, the pins of each architecture, the release
 dates, and the versions of each name (its lines, its newest). Standard library only (gpg for a "gpg" step, xz for the archive when it is there).
@@ -99,6 +100,10 @@ RELEASES = "https://github.com/c0decave/sandbox-ai-mcp/releases/download"
 MOUNT = "/opt/toolchains"
 ARCHES = ("x86_64", "aarch64")
 MIN_AGE_DAYS = 14
+# Named exceptions to the 14-day rule, each with who decided it and why: such a name's newest release is pinned at once
+# (scripts/toolchain_watch.py reports it the day it appears).
+AGE_EXEMPT = {"blood": "the user, 2026-12-28: Blood is pre-alpha (0.0.x, a release almost every day) - its newest "
+                       "release is pinned at once, as the browsers are"}
 DOWNLOAD_LIMIT = 2 << 30
 NAME = re.compile(r"[a-z][a-z0-9-]{0,31}")
 LINE = re.compile(r"[0-9]{1,6}(?:\.[0-9]{1,6}){0,2}")  # the start of a version an older recipe is picked by
@@ -106,8 +111,12 @@ MANIFEST_KEYS = ("name", "version", "title", "description", "license", "homepage
                  "hosts", "allow", "needs", "requires")
 # "smoke_apt": Debian packages the smoke test's image and machine get beyond the agent images' base (a compiler of
 # the image variant a preset names: the toolchain itself does not bring it).
+# "watch": where scripts/toolchain_watch.py looks for a newer release - {"github": "OWNER/REPO"[, "sums": ASSET]} (its
+# releases; "sums" the checksum file of each release, which lets --write pin the next one) or {"pypi": "PACKAGE"}.
 KEYS = frozenset({*MANIFEST_KEYS, "arches", "vars", "build", "optional", "smoke", "smoke_apt", "notes", "local",
-                  "terms", "unpacked"})
+                  "terms", "unpacked", "watch"})
+WATCH = {"github": re.compile(r"[A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100}"), "pypi": re.compile(r"[A-Za-z0-9._-]{1,100}"),
+         "sums": re.compile(r"[A-Za-z0-9._+-]{1,100}")}
 VERBS = ("fetch", "gpg", "unpack", "copy", "write", "link", "move", "remove", "chmod", "replace")
 LOCAL_VERBS = ("fetch", "unpack", "write", "link", "chmod")  # what sandbox-ai runs on the user's machine
 LOCAL_STEP_KEYS = {"fetch": {"fetch", "url", "size", "sha256", "sha1", "released"}, "unpack": {"unpack", "to", "strip"},
@@ -382,12 +391,24 @@ def needs_of(recipe: dict, arch: str) -> dict:
     return {"glibc": floor, "libraries": list(libraries)}
 
 
+def min_age(name) -> int:
+    """How many days old a release of the toolchain NAME must be to be pinned: 14, 0 for a name of AGE_EXEMPT."""
+    return 0 if name in AGE_EXEMPT else MIN_AGE_DAYS
+
+
 def problems_of(recipe: dict, today: datetime.date) -> list[str]:
     """What is wrong with a toolchain.json, without a download: keys, pins of each architecture, release dates."""
     found, name = [], recipe.get("name")
     for key in ("version", "title", "description", "license", "homepage"):
         if not isinstance(recipe.get(key), str) or not recipe[key]:
             found.append(f"{key} is missing")
+        elif len(recipe[key]) > 1000:  # (sandbox-ai's toolchains.validate_entry leaves such an entry out)
+            found.append(f"{key} is longer than 1000 characters")
+    watch = recipe.get("watch")
+    if watch is not None and not (isinstance(watch, dict) and len(set(watch) & {"github", "pypi"}) == 1 and
+                                  set(watch) <= set(WATCH) and ("sums" not in watch or "github" in watch) and
+                                  all(isinstance(v, str) and WATCH[k].fullmatch(v) for k, v in watch.items())):
+        found.append('watch is {"github": "OWNER/REPO"[, "sums": ASSET]} or {"pypi": "PACKAGE"}')
     arches = recipe.get("arches")
     if not isinstance(arches, list) or not arches or set(arches) - set(ARCHES):
         found.append(f"arches must be a list of {', '.join(ARCHES)}")
@@ -466,9 +487,9 @@ def problems_of(recipe: dict, today: datetime.date) -> list[str]:
             if released is not None:
                 try:
                     age = (today - datetime.date.fromisoformat(released)).days
-                    if age < MIN_AGE_DAYS:
+                    if min_age(name) and age < min_age(name):  # (an exempt name's release: any day)
                         found.append(f"step {index}: {step['fetch']} was released {released}, {age} days before "
-                                     f"{today}: releases are pinned once they are {MIN_AGE_DAYS} days old")
+                                     f"{today}: releases are pinned once they are {min_age(name)} days old")
                 except (TypeError, ValueError):
                     found.append(f"step {index}: released must be YYYY-MM-DD")
         elif verb == "gpg":

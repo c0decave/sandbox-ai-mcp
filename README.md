@@ -677,11 +677,13 @@ server passed both smoke runs (Podman and Bubblewrap, `tools/list` matching
 
 Beside the MCP servers this repository builds the **toolchains** sandbox-ai mounts read-only into a sandbox
 (`sandbox-ai claude --toolchain go`, `sandbox-ai toolchain attach RUN jdk`): Go, Python with uv, a JDK with Maven,
-Gradle and Kotlin, Zig, C and C++ (zig cc, CMake, Ninja), Node.js with npm and TypeScript, the .NET SDK and Rust -
+Gradle and Kotlin, Zig, C and C++ (zig cc, CMake, Ninja), Node.js with npm and TypeScript, the .NET SDK, Rust and
+Blood (Anomaly's pre-alpha language, compiling through zig cc; `blood-skill` prints its agent skill) -
 and older versions of several of them (JDK 17 and 11, Node.js 24 and 22, Python 3.13, 3.12 and 3.11, Go 1.26, Rust
 1.98 and 1.97), chosen with `--toolchain jdk@17` (the newest of a name without `@`). Each version is a recipe
 (`toolchains/NAME/toolchain.json` the newest, `toolchains/NAME/LINE/toolchain.json` an older one): the upstream release by its pinned URL and hash or its verified
-signature, at least 14 days old, unpacked into one tree whose programs are checked against what the recipe says they
+signature, at least 14 days old (Blood: its newest release, the user's exception; `scripts/toolchain_watch.py`
+reports newer upstream releases), unpacked into one tree whose programs are checked against what the recipe says they
 need from the system. CI (`.github/workflows/toolchains.yml`) builds it, compiles and runs a hello world with it as
 sandbox-ai mounts it under Podman and under Bubblewrap, and publishes the archive as a release named after its hash;
 `toolchains.json`, signed with the key that signs `catalog.json`, lists what passed.

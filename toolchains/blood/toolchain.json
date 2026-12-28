@@ -1,0 +1,106 @@
+{
+  "name": "blood",
+  "version": "0.0.25",
+  "title": "Blood",
+  "description": "Blood, Anomaly's language (pre-alpha: no compatibility before 1.0, crypto and TLS unaudited): blood check, test, build, run, lint, pkg, lsp, guide, with its standard library. It compiles with zig cc of the toolchain zig (BLOOD_CC, BLOOD_WASM_LD): native programs and WebAssembly (--target wasm32, wasm32-wasi). Agents: run blood-skill first - Blood's own skill, correct code beside common mistakes (blood-skill traps: the pitfalls; BLOOD_SKILL names SKILL.md); blood guide std lists the standard library. Loop: blood test; finish: blood check, blood lint. Caches: ~/.cache/blood. blood update is refused and a project's pinned compiler is never fetched (BLOOD_TOOLCHAIN=local). Packages (blood pkg add) come from GitHub. CPUs: x86_64 Haswell or newer, aarch64 armv8.2-a or newer (BLOOD_CPU=generic for older).",
+  "license": "MIT AND Apache-2.0 AND BSD-3-Clause AND Unicode-3.0 AND HPND-sell-variant AND LicenseRef-FDLIBM AND (Apache-2.0 WITH LLVM-exception OR BSL-1.0)",
+  "homepage": "https://blood-lang.org",
+  "arches": [
+    "x86_64",
+    "aarch64"
+  ],
+  "watch": {
+    "github": "anomalyco/blood",
+    "sums": "SHA256SUMS.txt"
+  },
+  "vars": {
+    "barch": {
+      "x86_64": "x86_64",
+      "aarch64": "arm64"
+    }
+  },
+  "commands": {
+    "blood": "bin/blood",
+    "blood-skill": "bin/blood-skill"
+  },
+  "env": {
+    "BLOOD_CC": "{prefix}/libexec/clang",
+    "BLOOD_WASM_LD": "{prefix}/libexec/wasm-ld",
+    "BLOOD_TOOLCHAIN": "local",
+    "BLOOD_TOOLCHAIN_AUTO": "0",
+    "BLOOD_SKILL": "{prefix}/share/skill/SKILL.md"
+  },
+  "caches": {},
+  "hosts": [],
+  "allow": [
+    "github"
+  ],
+  "needs": {
+    "glibc": "2.27",
+    "libraries": []
+  },
+  "requires": [
+    "zig"
+  ],
+  "build": [
+    {
+      "fetch": "blood.tar.gz",
+      "url": "https://github.com/anomalyco/blood/releases/download/v{version}/blood-{version}-linux-{barch}.tar.gz",
+      "sha256": {
+        "x86_64": "0c5e90877eda2a174500dbe02f37b35b0c5e771a7e60919b3eb42cb517fd7e84",
+        "aarch64": "68a0dd09f4386ee8a39c4120857e015fc94afa1830ca98341bb7a0fb294b2249"
+      },
+      "released": "2026-12-27"
+    },
+    {
+      "unpack": "blood.tar.gz"
+    },
+    {
+      "write": "bin/blood",
+      "mode": "755",
+      "text": "#!/bin/sh\n# sandbox-ai-mcp toolchain blood: blood as Anomaly ships it. The compiler is this toolchain's, pinned by the catalog:\n# `blood update` and `blood toolchain install|use|default` would fetch another release into ~/.blood, and are refused\n# (BLOOD_TOOLCHAIN=local and BLOOD_TOOLCHAIN_AUTO=0 keep a project's pin from fetching one).\nverb=\nskip=\nfor a in \"$@\"; do\n  if [ -n \"$skip\" ]; then skip=; continue; fi\n  case $a in\n    --db|--color|--store-branch|--slot|--format) skip=1 ;;\n    -*) ;;\n    *) if [ -z \"$verb\" ]; then verb=$a; elif [ \"$verb\" = toolchain ]; then verb=\"toolchain $a\"; break; else break; fi ;;\n  esac\ndone\ncase $verb in\n  update|\"toolchain install\"|\"toolchain use\"|\"toolchain default\")\n    echo \"blood $verb: refused in sandbox-ai - Blood is the toolchain blood $(cat /opt/toolchains/blood/share/skill/.version 2>/dev/null) at /opt/toolchains/blood, pinned and verified by the catalog; a newer Blood comes with it (sandbox-ai toolchain add blood).\" >&2\n    exit 2 ;;\nesac\nexec /opt/toolchains/blood/blood \"$@\"\n"
+    },
+    {
+      "write": "bin/blood-skill",
+      "mode": "755",
+      "text": "#!/bin/sh\n# sandbox-ai-mcp toolchain blood: Blood's own skill for coding agents (SKILL.md: what to write beside what not to,\n# std signatures, the inner loop), its references and examples, as the release ships them.\nd=/opt/toolchains/blood/share/skill\ncase $1 in\n  \"\") exec cat \"$d/SKILL.md\" ;;\n  traps|language|errors) exec cat \"$d/references/$1.md\" ;;\n  examples) exec ls -R \"$d/examples\" ;;\n  path) echo \"$d\" ;;\n  *) echo \"usage: blood-skill [traps|language|errors|examples|path]   (no argument: SKILL.md)\" >&2; exit 2 ;;\nesac\n"
+    },
+    {
+      "write": "libexec/clang",
+      "mode": "755",
+      "text": "#!/bin/sh\n# sandbox-ai-mcp toolchain blood: Blood's C compiler and linker driver (BLOOD_CC) is zig cc of the toolchain zig.\n# Blood calls Clang with LLVM's spellings; zig cc reads some of them otherwise:\n#   --target=ARCH-unknown-linux-gnu  -> native (ARCH of this machine: the sandbox's glibc), else -target ARCH-linux-gnu\n#   --target=wasm32-unknown-unknown  -> -target wasm32-freestanding; wasm32-wasip1 -> -target wasm32-wasi\n#   -march=x86-64-v3                 -> -mcpu=x86_64_v3 (zig's CPU names)\n#   -march=armv8.2-a+dotprod+lse     -> -mcpu=generic+v8_2a+dotprod+lse\n#   \"--\" before the input file goes; -Wl,--push-state, -Wl,--pop-state and -Wl,-z,[no]pack-relative-relocs go\n#   (zig's linker refuses them; without the last the program has plain relative relocations, a little larger).\nhere=$(uname -m)\nn=$#\nwhile [ \"$n\" -gt 0 ]; do\n  a=$1\n  shift\n  n=$((n - 1))\n  case $a in\n    --) ;;\n    -Wl,--push-state|-Wl,--pop-state|-Wl,-z,pack-relative-relocs|-Wl,-z,nopack-relative-relocs) ;;\n    --target=wasm32-unknown-unknown) set -- \"$@\" -target wasm32-freestanding ;;\n    --target=wasm32-wasip1|--target=wasm32-wasi) set -- \"$@\" -target wasm32-wasi ;;\n    --target=*-unknown-linux-gnu|--target=*-linux-gnu)\n      t=${a#--target=}\n      t=${t%%-*}\n      [ \"$t\" = \"$here\" ] || set -- \"$@\" -target \"$t-linux-gnu\" ;;\n    -march=armv*|-mcpu=armv*)\n      v=${a#*=armv}\n      base=${v%%+*}\n      rest=${v#\"$base\"}\n      base=$(printf %s \"$base\" | sed 's/-a$/a/; s/\\./_/g')\n      set -- \"$@\" \"-mcpu=generic+v$base$(printf %s \"$rest\" | tr .- __)\" ;;\n    -march=*|-mcpu=*) set -- \"$@\" \"-mcpu=$(printf %s \"${a#*=}\" | tr .- __)\" ;;\n    *) set -- \"$@\" \"$a\" ;;\n  esac\ndone\nexec /opt/toolchains/zig/zig cc \"$@\"\n"
+    },
+    {
+      "write": "libexec/wasm-ld",
+      "mode": "755",
+      "text": "#!/bin/sh\n# sandbox-ai-mcp toolchain blood: wasm-ld (BLOOD_WASM_LD) is zig's own LLD.\nexec /opt/toolchains/zig/zig wasm-ld \"$@\"\n"
+    }
+  ],
+  "smoke": [
+    {
+      "run": "blood --version && blood-skill | head -n 1",
+      "expect": "blood 0.0.25"
+    },
+    {
+      "run": "blood new hello >/dev/null && cd hello && blood run",
+      "expect": "hello from hello"
+    },
+    {
+      "files": {
+        "package.blood": "Package {\n    name: \"hello\"\n    version: \"0.1.0\"\n    entry: \"hello.main\"\n}\n",
+        "main.blood": "namespace hello\n\npub fn add(a: u64, b: u64) -> u64 { a + b }\n\npub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {\n    std.sys.Stdio.write_out(\"sum ${add(2, 3)}\\n\")?\n}\n\ntest \"adds\" {\n    assert add(2, 3) == 5\n}\n"
+      },
+      "run": "mkdir sum && mv package.blood main.blood sum/ && cd sum && blood test && blood build -o sum && ./sum",
+      "expect": "sum 5"
+    },
+    {
+      "run": "cd sum && blood build --target wasm32-wasi -o sum.wasm && od -An -c -N4 sum.wasm",
+      "expect": "a   s   m"
+    },
+    {
+      "run": "blood update; echo \"exit $?\"",
+      "expect": "exit 2"
+    }
+  ],
+  "notes": "Upstream: github.com/anomalyco/blood (Anomaly, the makers of OpenCode; repository id 1493371032, MIT). The hashes are the release's SHA256SUMS.txt, which is not signed; for 0.0.25 (tag v0.0.25 = commit 427981f4d5a53da52eaa1f70b75170bd23c2de46) they were checked on 2026-12-28 against GitHub's asset digests and GitHub's release attestation (in-toto release v0.2, its DSSE signature verified with GitHub's Attester certificate). Exempt from the 14-day rule by the user (2026-12-28: AGE_EXEMPT in scripts/toolchain.py); scripts/toolchain_watch.py reports a newer release the day it appears and --write blood pins it. Blood calls Clang 16+ and wasm-ld; here both are zig's (LLVM 22) through libexec/clang, which turns Blood's LLVM spellings into zig cc's and drops the linker flags zig's LLD refuses (docs/TOOLCHAINS.md, Blood). Not in it: the macOS and Windows builds and Blood's sources; the ui package needs Vulkan, wgpu-native and Wayland/X11 development files, which no sandbox image has."
+}

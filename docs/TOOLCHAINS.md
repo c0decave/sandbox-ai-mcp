@@ -21,6 +21,7 @@ them, tests them and publishes `toolchains.json`, signed with the key that signs
 | `art` | ImageMagick 7.1.2-38, FFmpeg 9.1, VTracer 1.0.0, potracer, CairoSVG 2.9.1; numpy 2.5.5, Pillow 13.0.0, OpenCV 5.1 (headless) for Python 3.14 | - | GitHub releases (ImageMagick, FFmpeg-Builds, VTracer), PyPI (JSON API's SHA-256); requires `python` | glibc 2.29, libgcc_s, libstdc++, libz; at run time libcairo (cairosvg) |
 | `art-blender` | Blender 5.3.1 (Cycles, EEVEE, Workbench, bpy) | - | download.blender.org (its `.sha256`); x86_64 only | glibc 2.28 and 11 libraries (X11, its Xext, Xfixes, Xi, Xrender, xkbcommon, SM, ICE, GL, libstdc++, libgcc_s); EGL and Mesa for EEVEE |
 | `music` | scores (LilyPond 2.26.0, Verovio 6.4.1, music21 10.5.2) to PDF/PNG, MIDI (mido, pretty_midi), MIDI to WAV/FLAC/MP3/Ogg with the GeneralUser GS SoundFont (spessasynth_core), effects (pedalboard 0.9.26, pydub), FFmpeg 9.1, analysis (librosa 1.0.1, numpy, scipy) | - | gitlab.com/lilypond (package API SHA-256), BtbN/FFmpeg-Builds (`checksums.sha256`), PyPI, npm (`dist.integrity`), mrbumpy409/GeneralUser-GS (pinned commit); requires `python` (3.14) and `node`; LilyPond x86_64 only | glibc 2.28, libstdc++, libgcc_s, libz, libatomic |
+| `blood` | Blood 0.0.25 (Anomaly; pre-alpha): `blood` (check, test, build, run, lint, pkg, lsp, guide) with its standard library, `blood-skill` (Blood's agent skill: SKILL.md, references, examples) | - | github.com/anomalyco/blood releases (`SHA256SUMS.txt`, unsigned; equal to GitHub's release attestation); requires `zig` (Blood's Clang and wasm-ld are zig's); **exempt from the 14-day rule** (the user, 2026-12-28) | glibc 2.27 |
 
 Not here yet, and why: Ruby and PHP (upstream publishes sources only; the prebuilt, relocatable builds are third
 parties' - jdx/ruby, swoole-cli, FrankenPHP - or would be built here with `cc`), Erlang/OTP and Elixir (the builds
@@ -146,6 +147,28 @@ the Python packages on `PYTHONPATH`. Nothing is fetched at run time (`librosa.ex
   would be the standard library's, and pydub's own fallback `pyaudioop` is Python 2 code that fails at a fade.
 - **Size.** x86_64: an archive of 245 MiB, 953 MiB unpacked (Python packages 639 MiB, of them llvmlite 171 MiB for
   librosa's numba; FFmpeg 198 MiB; LilyPond 134 MiB). aarch64: 195 MiB, 786 MiB unpacked (no LilyPond).
+
+## Blood
+
+Blood (github.com/anomalyco/blood, by Anomaly, the makers of OpenCode; MIT) is pre-alpha and releases almost daily, so
+the user exempted it from the 14-day rule (2026-12-28): `AGE_EXEMPT` in `scripts/toolchain.py` (the only name there)
+lets its newest release be pinned the day it appears. Its release archive holds `blood`, `blood-dev`, the standard
+library's store (`std-store/`) and the agent skill (`share/skill/`); the toolchain adds four small scripts:
+
+- `bin/blood`: `blood` as it is, except that `blood update` and `blood toolchain install|use|default` are refused
+  (they would fetch another release into `~/.blood`); `BLOOD_TOOLCHAIN=local` and `BLOOD_TOOLCHAIN_AUTO=0` keep a
+  project's pinned compiler version from being fetched. Blood itself never checks for updates and sends no usage data.
+- `libexec/clang` (`BLOOD_CC`) and `libexec/wasm-ld` (`BLOOD_WASM_LD`): Blood needs Clang 16+ and wasm-ld, which
+  sandbox-ai's images (Debian bookworm: Clang 14) lack. They are zig's (LLVM 22, the toolchain `zig`, which `blood`
+  requires): the script turns Blood's LLVM spellings into zig cc's (`--target=ARCH-unknown-linux-gnu`, wasm32,
+  wasm32-wasip1, `-march=x86-64-v3`, `-march=armv8.2-a+dotprod+lse`, the `--` before the input) and drops the linker
+  flags zig's LLD refuses (`--push-state`, `--pop-state`, `-z [no]pack-relative-relocs`).
+- `bin/blood-skill`: prints Blood's own skill for agents (`SKILL.md`: what to write beside what not to), `traps`,
+  `language`, `errors`, `examples`; `BLOOD_SKILL` names the file. The description tells agents to read it first.
+
+`scripts/toolchain_watch.py` reports a newer release of every recipe with a `"watch"` (blood: the GitHub releases;
+zig: PyPI) once it is old enough - for blood at once - and `--write blood` pins it from the release's `SHA256SUMS.txt`
+(version, both hashes, the day); then build and smoke-test it as every recipe.
 
 ## Versions
 

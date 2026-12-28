@@ -46,6 +46,7 @@ sign = load("sign_toolchains")
 smoke = load("toolchain_smoke")
 qt = load("qt_recipe")
 music = load("music_recipe")
+watch = load("toolchain_watch")
 
 
 def tar_bytes(members, mode="w:gz"):
@@ -125,7 +126,7 @@ class Repo:
 class Recipes(unittest.TestCase):
     def test_every_recipe_is_pinned_and_old_enough(self):
         names = tc.recipe_ids()
-        self.assertGreaterEqual(set(names), {"go", "python", "jdk", "zig", "node", "dotnet", "cc", "rust", "pyside6"})
+        self.assertGreaterEqual(set(names), {"go", "python", "jdk", "zig", "node", "dotnet", "cc", "rust", "pyside6", "blood"})
         # the older versions offered too (the user 2026-11-23: "add toolchain support for older toolchain versions")
         self.assertGreaterEqual(set(names), {"jdk@17", "jdk@11", "node@24", "node@22", "python@3.13", "python@3.12",
                                              "python@3.11", "go@1.26", "rust@1.98", "rust@1.97"})
@@ -768,6 +769,106 @@ class LocalRecipes(unittest.TestCase):
         path.write_text(make.document([], [{**entries[0], "sha256": "0" * 64}]))
         self.assertEqual(sign.main(arguments), 1)
         self.assertFalse((self.repo.root / "toolchains.json.sig").exists())
+
+
+class Watch(unittest.TestCase):
+    """scripts/toolchain_watch.py: a newer upstream release is reported once it is old enough (14 days; a name of
+    AGE_EXEMPT - blood, the user 2026-12-28 - the day it appears), and --write pins it from the release's checksum
+    file."""
+    DAY = datetime.date(2026, 12, 28)
+
+    def setUp(self):
+        holder = tempfile.TemporaryDirectory()
+        self.addCleanup(holder.cleanup)
+        self.root = Path(holder.name)
+        for name in ("blood", "zig"):
+            shutil.copytree(ROOT / "toolchains" / name, self.root / "toolchains" / name)
+        self.pages = {}
+        self.asked = []
+
+    def get(self, url):
+        self.asked.append(url)
+        if url not in self.pages:
+            raise urllib.error.URLError(f"not served: {url}")
+        page = self.pages[url]
+        return page if isinstance(page, bytes) else json.dumps(page).encode()
+
+    def github(self, *releases):
+        self.pages["https://api.github.com/repos/anomalyco/blood/releases?per_page=100&page=1"] = [
+            {"tag_name": tag, "published_at": f"{when}T06:47:00Z", "draft": draft, "prerelease": pre,
+             "assets": [{"name": "SHA256SUMS.txt",
+                         "browser_download_url": f"https://github.com/anomalyco/blood/releases/download/{tag}/SHA256SUMS.txt"}]}
+            for tag, when, draft, pre in releases]
+
+    def pypi(self, *releases):
+        self.pages["https://pypi.org/pypi/ziglang/json"] = {"releases": {
+            version: [{"upload_time_iso_8601": f"{when}T10:00:00.000000Z", "yanked": yanked}]
+            for version, when, yanked in releases}}
+
+    def test_blood_is_exempt_from_the_14_day_rule_and_no_other(self):
+        self.assertEqual(tc.min_age("blood"), 0)
+        self.assertEqual({name: tc.min_age(name) for name in ("go", "zig", "cc", "rust")},
+                         {"go": 14, "zig": 14, "cc": 14, "rust": 14})
+        self.assertEqual(set(tc.AGE_EXEMPT), {"blood"})
+        blood = tc.load("blood")
+        released = datetime.date.fromisoformat(blood["build"][0]["released"])
+        self.assertEqual(tc.problems_of(blood, released), [])  # pinned the day it was released
+        go = tc.load("go")
+        go["build"][0]["released"] = released.isoformat()
+        self.assertTrue(any("0 days before" in p and "14 days old" in p for p in tc.problems_of(go, released)))
+
+    def test_every_watch_names_its_source(self):
+        self.assertEqual(watch.watched(), ["blood", "zig"])
+        recipe = tc.load("blood")
+        for bad in ({"github": "anomalyco"}, {"pypi": "a b"}, {"github": "a/b", "pypi": "c"}, {"pypi": "c", "sums": "S"},
+                    {"github": "a/b", "url": "https://x"}, "anomalyco/blood"):
+            self.assertTrue(any("watch is {" in p for p in tc.problems_of({**recipe, "watch": bad}, self.DAY)), bad)
+
+    def test_a_newer_blood_is_reported_the_day_it_appears(self):
+        self.github(("v0.0.27", "2026-12-28", True, False),    # a draft: never
+                     ("v0.0.27-rc1", "2026-12-28", False, True),  # a pre-release: not for a pin that is none
+                     ("v0.0.26", "2026-12-28", False, False), ("v0.0.25", "2026-12-27", False, False))
+        found = watch.row("blood", self.DAY, self.root, self.get)
+        self.assertEqual((found["pinned"], found["newest"], found["released"], found["behind"]),
+                         ("0.0.25", "0.0.26", "2026-12-28", True))
+        self.github(("v0.0.25", "2026-12-27", False, False))
+        self.assertFalse(watch.row("blood", self.DAY, self.root, self.get)["behind"])
+
+    def test_others_are_reported_after_14_days(self):
+        self.pypi(("0.17.1", "2026-11-05", False), ("0.18.0", "2026-12-20", False), ("0.18.1", "2026-12-01", True))
+        found = watch.row("zig", self.DAY, self.root, self.get)
+        self.assertEqual((found["newest"], found["behind"]), ("0.17.1", False))  # 8 days old; 0.18.1 yanked
+        found = watch.row("zig", self.DAY + datetime.timedelta(days=6), self.root, self.get)
+        self.assertEqual((found["newest"], found["released"], found["behind"]), ("0.18.0", "2026-12-20", True))
+
+    def test_a_source_that_cannot_be_read_is_an_error_not_up_to_date(self):
+        found = watch.row("blood", self.DAY, self.root, self.get)
+        self.assertIn("not served", found["error"])
+        self.assertFalse(found["behind"])
+
+    def test_write_pins_the_new_release_from_its_checksum_file(self):
+        self.github(("v0.0.26", "2026-12-28", False, False), ("v0.0.25", "2026-12-27", False, False))
+        sums = "https://github.com/anomalyco/blood/releases/download/v0.0.26/SHA256SUMS.txt"
+        self.pages[sums] = b"a" * 64 + b"  blood-0.0.26-linux-x86_64.tar.gz\n" + b"b" * 64 + b"  UPGRADE.md\n"
+        path = self.root / "toolchains" / "blood" / "toolchain.json"
+        before = path.read_bytes()
+        with self.assertRaisesRegex(watch.tc.Refused, "does not list blood-0.0.26-linux-arm64.tar.gz: nothing written"):
+            watch.write("blood", self.DAY, self.root, self.get)
+        self.assertEqual(path.read_bytes(), before)
+        self.pages[sums] += b"c" * 64 + b" *blood-0.0.26-linux-arm64.tar.gz\n"
+        self.assertEqual(watch.write("blood", self.DAY, self.root, self.get)["written"], "0.0.26")
+        recipe = tc.load("blood", self.root)
+        self.assertEqual(recipe["version"], "0.0.26")
+        self.assertEqual(recipe["build"][0]["sha256"], {"x86_64": "a" * 64, "aarch64": "c" * 64})
+        self.assertEqual(recipe["build"][0]["released"], "2026-12-28")
+        self.assertEqual(recipe["smoke"][0]["expect"], "blood 0.0.26")
+        self.assertEqual(tc.problems_of(recipe, self.DAY), [])
+        self.assertEqual(watch.write("blood", self.DAY, self.root, self.get)["written"], None)  # nothing newer now
+
+    def test_write_needs_a_checksum_file(self):
+        with self.assertRaisesRegex(watch.tc.Refused, "names no checksum file"):
+            watch.write("zig", self.DAY, self.root, self.get)
+        self.assertEqual(self.asked, [])
 
 
 class AndroidSdk(unittest.TestCase):

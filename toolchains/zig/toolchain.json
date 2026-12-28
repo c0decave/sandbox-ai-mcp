@@ -9,6 +9,9 @@
     "x86_64",
     "aarch64"
   ],
+  "watch": {
+    "pypi": "ziglang"
+  },
   "commands": {
     "zig": "zig"
   },
