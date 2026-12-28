@@ -1947,6 +1947,458 @@
       ]
     },
     {
+      "name": "php",
+      "version": "8.5.13",
+      "title": "PHP and Composer",
+      "description": "PHP 8.5.13 for the command line - one static binary (StaticPHP's build \"common\") with mbstring, curl, openssl, pdo_sqlite, sqlite3, zip, xml/dom/simplexml/xmlwriter, json, gd, gmp, bcmath, pgsql/mysql, redis, apcu, OPcache, sockets, pcntl, soap - and Composer 2.11.4. Not in it: intl (Symfony's polyfills cover part), sodium, readline, xdebug; no extension loads at run time. Packages: Packagist and GitHub. No update check, no telemetry; composer self-update is refused. php-help says how.",
+      "license": "PHP-3.01 AND MIT AND Apache-2.0 AND curl AND BSD-3-Clause AND (LGPL-3.0-or-later OR GPL-2.0-or-later) AND LGPL-2.1-or-later AND PostgreSQL AND Zlib",
+      "homepage": "https://www.php.net",
+      "commands": {
+        "php": "bin/php",
+        "composer": "bin/composer",
+        "php-help": "bin/php-help"
+      },
+      "env": {},
+      "caches": {},
+      "hosts": [
+        "repo.packagist.org",
+        "packagist.org"
+      ],
+      "allow": [
+        "github"
+      ],
+      "needs": {
+        "glibc": null,
+        "libraries": []
+      },
+      "requires": [],
+      "arch": "aarch64",
+      "url": "https://github.com/c0decave/sandbox-ai-mcp/releases/download/toolchain-php-aarch64-6b64bed3a892/toolchain-php-aarch64.tar.xz",
+      "sha256": "6b64bed3a89259cc3b63e6371811390a79fbbe5eb6475b58858998371063b54f",
+      "size": 15730336,
+      "unpacked": 19831336,
+      "sources": [
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/php-8.5.13-cli-linux-aarch64.tar.gz",
+          "sha256": "aaf73633023221c7d5856f0dff880f643c54947b7ece96dc9386aa6f4362af7d"
+        },
+        {
+          "url": "https://getcomposer.org/download/2.11.4/composer.phar",
+          "sha256": "564e8ef1c09f08d3e3244b652e61379ee5153a8ea014debce0490ac9f81ec8de"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/php/php-src/46bcb661df53d9ded93fef239e15707bf7cea2e9/LICENSE",
+          "sha256": "b42e4df5e50e6ecda1047d503d6d91d71032d09ed1027ba1ef29eed26f890c5a"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/composer/composer/d55fa03e49a8196d671e0a2ad8358b642ae85f2e/LICENSE",
+          "sha256": "7855ac293067aebe7e51afdd23b9dea54b8be24187dbecc9b9142581c37f596c"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/attr_LICENSE.txt",
+          "sha256": "5decad7e58d90d44335bf2f45ce27563bd911065c6a1a02dfa7647c4efee75c8"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/brotli_LICENSE.txt",
+          "sha256": "3d180008e36922a4e8daec11c34c7af264fed5962d07924aea928c38e8663c94"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/bzip2_LICENSE.txt",
+          "sha256": "d572faac0098a07d00e299803df4acc61036ad595f1bd95f2da792f362462a01"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/curl_LICENSE.txt",
+          "sha256": "82f2f4427d6545ee5aaac4f0b80428da6cc8ba41c2cf5da3a03680ec327b9681"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/ext-apcu_LICENSE.txt",
+          "sha256": "ecc8b74820c32fb82ddee80446205408585d75d1632ac959fb3cdf8eaf3877b5"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/ext-igbinary_LICENSE.txt",
+          "sha256": "fea1fcee44deac260242b535e9da96c339d7568a35d59f5aa2b752a578b6110a"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/ext-msgpack_LICENSE.txt",
+          "sha256": "ea5d8371ee33159ed580657b6ab9efdb1100121eb2292dc167aea375db3199d5"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/ext-redis_LICENSE.txt",
+          "sha256": "24e8e3a9529204ead9422fa17cf3ddd75d292a8763b87fdb20591964f2e6ebe0"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/ext-zip_LICENSE.txt",
+          "sha256": "d8d3ec04702c55302a070a040ed7a91980d1468777e7882390b23945baae5f7b"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/freetype_LICENSE.txt",
+          "sha256": "bd36c8b474855fa294c2ec5c184544478ef3720aad37d65a6296a4f264fd2d3b"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/gettext_LICENSE.txt",
+          "sha256": "20e50fe7aae3e56378ebf0417d9de904f55a0e61e4df315333e632a4d3555d95"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/gmp_LICENSE.txt",
+          "sha256": "e6f4537e9aba6fb633d8a5677a8a805edc9950a009581e2249b1f2aca0b843a9"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/icu_LICENSE.txt",
+          "sha256": "e55522d81edc687a341a4411e0776e54ca654e90147f354a90458aaced4116af"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/idn2_LICENSE.txt",
+          "sha256": "e3a994d82e644b03a792a930f574002658412f62407f5fee083f2555c5f23118"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/krb5_LICENSE.txt",
+          "sha256": "d37fcb886de2ad1c602f61c99c6893bcbd9a1949f54d9a6bb40d191204eb605e"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/ldap_LICENSE.txt",
+          "sha256": "310fe25c858a9515fc8c8d7d1f24a67c9496f84a91e0a0e41ea9975b1371e569"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/libacl_LICENSE.txt",
+          "sha256": "01b1f9f2c8ee648a7a596a1abe8aa4ed7899b1c9e5551bda06da6e422b04aa55"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/libaom_LICENSE.txt",
+          "sha256": "4764a286d8b2faeaf42f4418e7d7a28d58fc8fd4d00a3d0a7f44b0a4099de7f2"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/libavif_LICENSE.txt",
+          "sha256": "165abf92cc04b39e80d29cadea7a6a7e8fddf59407d4ad2616507a7ebe8216f9"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/libcares_LICENSE.txt",
+          "sha256": "460f5e768fda3752ca2169a95df062578a10fb126bfd65f3b9b1a1bed2f84807"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/libedit_LICENSE.txt",
+          "sha256": "9da6c9c74987a36c84302982799d17d2f748ba1c1c0c471425716173c1d07649"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/libiconv_LICENSE.txt",
+          "sha256": "20e50fe7aae3e56378ebf0417d9de904f55a0e61e4df315333e632a4d3555d95"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/libjpeg_LICENSE.txt",
+          "sha256": "ba6bceebcba0fdd35488477c2cca8c4632ce82c74dbfbc87d886ce6fc4433579"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/liblz4_LICENSE.txt",
+          "sha256": "4bc9c403f6b679cc076dee210e0e21c27b4e8f6d3fb43d85364c76657bfaaac5"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/libpng_LICENSE.txt",
+          "sha256": "bdb0a645ea18c60507d0368379b1ac5474b92255fcc2d115e07486a7672ba526"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/libsodium_LICENSE.txt",
+          "sha256": "508a76d186356c0dd807a670ef510964f8724557024796a2c426c6c0e19ab683"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/libssh2_LICENSE.txt",
+          "sha256": "f7f9633cf9ff2f1333f3d7ce46973a8716a4d2a2815ad56f30d437d5fea7bafe"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/libunistring_LICENSE.txt",
+          "sha256": "a853c2ffec17057872340eee242ae4d96cbf2b520ae27d903e1b2fef1a5f9d1c"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/libwebp_LICENSE.txt",
+          "sha256": "5aec868f669e384a22372a4e8a1a6cd7d44c64cd451f960ca69cc170d1e13acf"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/libxml2_LICENSE.txt",
+          "sha256": "5d4873884a890122a4b9b20ad56ac6f7da1d796a5bfcf04a427970ac96217626"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/libxslt_LICENSE.txt",
+          "sha256": "7e48e290b6bfccc2ec1b297023a1d77f2fd87417f71fbb9f50aabef40a851819"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/libzip_LICENSE.txt",
+          "sha256": "84a3444c82344fe8e6e13e5745a3e74dc13abd714d307aa0eb41ae26e51f9ae7"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/llvm-compiler-rt_LICENSE.txt",
+          "sha256": "1a8f1058753f1ba890de984e48f0242a3a5c29a6a8f2ed9fd813f36985387e8d"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/ncurses_LICENSE.txt",
+          "sha256": "708999f95527e1ffa670c6fce288c6c600cb477dd04afcc1171422b3dd4ee226"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/nghttp2_LICENSE.txt",
+          "sha256": "6b94f3abc1aabd0c72a7c7d92a77f79dda7c8a0cb3df839a97890b4116a2de2a"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/nghttp3_LICENSE.txt",
+          "sha256": "58cc3fc8c6d6cb2485ab35eb5918e849b5bf1e56522974e106d7a39a88d61dcd"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/ngtcp2_LICENSE.txt",
+          "sha256": "542dd526d2ea23565f0571cc68df6f05ed11248a90ff0f32de19d8ba589db513"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/onig_LICENSE.txt",
+          "sha256": "70ba5469ea0bab6e18a32d7009068f996503168d27be57747e08da34337ff26f"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/openssl_LICENSE.txt",
+          "sha256": "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/postgresql_LICENSE.txt",
+          "sha256": "3d6af92ff8a4c2cdf69afb1cf44edea727922f5cd0cf8b5f72b11cdecac8fdfd"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/sqlite_LICENSE.txt",
+          "sha256": "9c6479123f32a1ed50d9a0af203dfe8972e65035b0cdeef436b5f8d0924517fe"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/xz_LICENSE.txt",
+          "sha256": "616a3ad264ce29b8f1cb97e53037b139d406899ca8d1f799651e17bfa09830b8"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/zlib_LICENSE.txt",
+          "sha256": "73be3aac4576e17468a4315d385a8387e1c898dbc96de4e55dae04b012eb2b35"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/zstd_LICENSE.txt",
+          "sha256": "7055266497633c9025b777c78eb7235af13922117480ed5c674677adc381c9d8"
+        }
+      ]
+    },
+    {
+      "name": "php",
+      "version": "8.5.13",
+      "title": "PHP and Composer",
+      "description": "PHP 8.5.13 for the command line - one static binary (StaticPHP's build \"common\") with mbstring, curl, openssl, pdo_sqlite, sqlite3, zip, xml/dom/simplexml/xmlwriter, json, gd, gmp, bcmath, pgsql/mysql, redis, apcu, OPcache, sockets, pcntl, soap - and Composer 2.11.4. Not in it: intl (Symfony's polyfills cover part), sodium, readline, xdebug; no extension loads at run time. Packages: Packagist and GitHub. No update check, no telemetry; composer self-update is refused. php-help says how.",
+      "license": "PHP-3.01 AND MIT AND Apache-2.0 AND curl AND BSD-3-Clause AND (LGPL-3.0-or-later OR GPL-2.0-or-later) AND LGPL-2.1-or-later AND PostgreSQL AND Zlib",
+      "homepage": "https://www.php.net",
+      "commands": {
+        "php": "bin/php",
+        "composer": "bin/composer",
+        "php-help": "bin/php-help"
+      },
+      "env": {},
+      "caches": {},
+      "hosts": [
+        "repo.packagist.org",
+        "packagist.org"
+      ],
+      "allow": [
+        "github"
+      ],
+      "needs": {
+        "glibc": null,
+        "libraries": []
+      },
+      "requires": [],
+      "arch": "x86_64",
+      "url": "https://github.com/c0decave/sandbox-ai-mcp/releases/download/toolchain-php-x86_64-4a2dda2bfd18/toolchain-php-x86_64.tar.xz",
+      "sha256": "4a2dda2bfd18d0334652a56994c639edb7176aee43d239895293ec2e4dfcc41b",
+      "size": 15169172,
+      "unpacked": 19117124,
+      "sources": [
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/php-8.5.13-cli-linux-x86_64.tar.gz",
+          "sha256": "4ca44366c128abdde7a1ce8f26dfcde0f6d26e7c1a6f224f02c01dbdc0eeb35f"
+        },
+        {
+          "url": "https://getcomposer.org/download/2.11.4/composer.phar",
+          "sha256": "564e8ef1c09f08d3e3244b652e61379ee5153a8ea014debce0490ac9f81ec8de"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/php/php-src/46bcb661df53d9ded93fef239e15707bf7cea2e9/LICENSE",
+          "sha256": "b42e4df5e50e6ecda1047d503d6d91d71032d09ed1027ba1ef29eed26f890c5a"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/composer/composer/d55fa03e49a8196d671e0a2ad8358b642ae85f2e/LICENSE",
+          "sha256": "7855ac293067aebe7e51afdd23b9dea54b8be24187dbecc9b9142581c37f596c"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/attr_LICENSE.txt",
+          "sha256": "5decad7e58d90d44335bf2f45ce27563bd911065c6a1a02dfa7647c4efee75c8"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/brotli_LICENSE.txt",
+          "sha256": "3d180008e36922a4e8daec11c34c7af264fed5962d07924aea928c38e8663c94"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/bzip2_LICENSE.txt",
+          "sha256": "d572faac0098a07d00e299803df4acc61036ad595f1bd95f2da792f362462a01"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/curl_LICENSE.txt",
+          "sha256": "82f2f4427d6545ee5aaac4f0b80428da6cc8ba41c2cf5da3a03680ec327b9681"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/ext-apcu_LICENSE.txt",
+          "sha256": "ecc8b74820c32fb82ddee80446205408585d75d1632ac959fb3cdf8eaf3877b5"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/ext-igbinary_LICENSE.txt",
+          "sha256": "fea1fcee44deac260242b535e9da96c339d7568a35d59f5aa2b752a578b6110a"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/ext-msgpack_LICENSE.txt",
+          "sha256": "ea5d8371ee33159ed580657b6ab9efdb1100121eb2292dc167aea375db3199d5"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/ext-redis_LICENSE.txt",
+          "sha256": "24e8e3a9529204ead9422fa17cf3ddd75d292a8763b87fdb20591964f2e6ebe0"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/ext-zip_LICENSE.txt",
+          "sha256": "d8d3ec04702c55302a070a040ed7a91980d1468777e7882390b23945baae5f7b"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/freetype_LICENSE.txt",
+          "sha256": "bd36c8b474855fa294c2ec5c184544478ef3720aad37d65a6296a4f264fd2d3b"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/gettext_LICENSE.txt",
+          "sha256": "20e50fe7aae3e56378ebf0417d9de904f55a0e61e4df315333e632a4d3555d95"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/gmp_LICENSE.txt",
+          "sha256": "e6f4537e9aba6fb633d8a5677a8a805edc9950a009581e2249b1f2aca0b843a9"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/icu_LICENSE.txt",
+          "sha256": "e55522d81edc687a341a4411e0776e54ca654e90147f354a90458aaced4116af"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/idn2_LICENSE.txt",
+          "sha256": "e3a994d82e644b03a792a930f574002658412f62407f5fee083f2555c5f23118"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/krb5_LICENSE.txt",
+          "sha256": "d37fcb886de2ad1c602f61c99c6893bcbd9a1949f54d9a6bb40d191204eb605e"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/ldap_LICENSE.txt",
+          "sha256": "310fe25c858a9515fc8c8d7d1f24a67c9496f84a91e0a0e41ea9975b1371e569"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/libacl_LICENSE.txt",
+          "sha256": "01b1f9f2c8ee648a7a596a1abe8aa4ed7899b1c9e5551bda06da6e422b04aa55"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/libaom_LICENSE.txt",
+          "sha256": "4764a286d8b2faeaf42f4418e7d7a28d58fc8fd4d00a3d0a7f44b0a4099de7f2"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/libavif_LICENSE.txt",
+          "sha256": "165abf92cc04b39e80d29cadea7a6a7e8fddf59407d4ad2616507a7ebe8216f9"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/libcares_LICENSE.txt",
+          "sha256": "460f5e768fda3752ca2169a95df062578a10fb126bfd65f3b9b1a1bed2f84807"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/libedit_LICENSE.txt",
+          "sha256": "9da6c9c74987a36c84302982799d17d2f748ba1c1c0c471425716173c1d07649"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/libiconv_LICENSE.txt",
+          "sha256": "20e50fe7aae3e56378ebf0417d9de904f55a0e61e4df315333e632a4d3555d95"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/libjpeg_LICENSE.txt",
+          "sha256": "ba6bceebcba0fdd35488477c2cca8c4632ce82c74dbfbc87d886ce6fc4433579"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/liblz4_LICENSE.txt",
+          "sha256": "4bc9c403f6b679cc076dee210e0e21c27b4e8f6d3fb43d85364c76657bfaaac5"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/libpng_LICENSE.txt",
+          "sha256": "bdb0a645ea18c60507d0368379b1ac5474b92255fcc2d115e07486a7672ba526"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/libsodium_LICENSE.txt",
+          "sha256": "508a76d186356c0dd807a670ef510964f8724557024796a2c426c6c0e19ab683"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/libssh2_LICENSE.txt",
+          "sha256": "f7f9633cf9ff2f1333f3d7ce46973a8716a4d2a2815ad56f30d437d5fea7bafe"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/libunistring_LICENSE.txt",
+          "sha256": "a853c2ffec17057872340eee242ae4d96cbf2b520ae27d903e1b2fef1a5f9d1c"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/libwebp_LICENSE.txt",
+          "sha256": "5aec868f669e384a22372a4e8a1a6cd7d44c64cd451f960ca69cc170d1e13acf"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/libxml2_LICENSE.txt",
+          "sha256": "5d4873884a890122a4b9b20ad56ac6f7da1d796a5bfcf04a427970ac96217626"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/libxslt_LICENSE.txt",
+          "sha256": "7e48e290b6bfccc2ec1b297023a1d77f2fd87417f71fbb9f50aabef40a851819"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/libzip_LICENSE.txt",
+          "sha256": "84a3444c82344fe8e6e13e5745a3e74dc13abd714d307aa0eb41ae26e51f9ae7"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/llvm-compiler-rt_LICENSE.txt",
+          "sha256": "1a8f1058753f1ba890de984e48f0242a3a5c29a6a8f2ed9fd813f36985387e8d"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/ncurses_LICENSE.txt",
+          "sha256": "708999f95527e1ffa670c6fce288c6c600cb477dd04afcc1171422b3dd4ee226"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/nghttp2_LICENSE.txt",
+          "sha256": "6b94f3abc1aabd0c72a7c7d92a77f79dda7c8a0cb3df839a97890b4116a2de2a"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/nghttp3_LICENSE.txt",
+          "sha256": "58cc3fc8c6d6cb2485ab35eb5918e849b5bf1e56522974e106d7a39a88d61dcd"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/ngtcp2_LICENSE.txt",
+          "sha256": "542dd526d2ea23565f0571cc68df6f05ed11248a90ff0f32de19d8ba589db513"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/onig_LICENSE.txt",
+          "sha256": "70ba5469ea0bab6e18a32d7009068f996503168d27be57747e08da34337ff26f"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/openssl_LICENSE.txt",
+          "sha256": "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/postgresql_LICENSE.txt",
+          "sha256": "3d6af92ff8a4c2cdf69afb1cf44edea727922f5cd0cf8b5f72b11cdecac8fdfd"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/sqlite_LICENSE.txt",
+          "sha256": "9c6479123f32a1ed50d9a0af203dfe8972e65035b0cdeef436b5f8d0924517fe"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/xz_LICENSE.txt",
+          "sha256": "616a3ad264ce29b8f1cb97e53037b139d406899ca8d1f799651e17bfa09830b8"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/zlib_LICENSE.txt",
+          "sha256": "73be3aac4576e17468a4315d385a8387e1c898dbc96de4e55dae04b012eb2b35"
+        },
+        {
+          "url": "https://dl.static-php.dev/v3/php-bin/common/license/zstd_LICENSE.txt",
+          "sha256": "7055266497633c9025b777c78eb7235af13922117480ed5c674677adc381c9d8"
+        }
+      ]
+    },
+    {
       "name": "pyside6",
       "version": "6.12.0",
       "title": "Qt for Python (PySide6)",
@@ -3047,6 +3499,146 @@
         {
           "url": "https://raw.githubusercontent.com/qt/qtbase/v6.11.3/LICENSES/MIT.txt",
           "sha256": "d040359701c01996a017d5c515678929cd1b0625e64cb86db44025fbb6cdf1fc"
+        }
+      ]
+    },
+    {
+      "name": "ruby",
+      "version": "4.0.10",
+      "title": "Ruby, RubyGems, Bundler",
+      "description": "Ruby 4.0.10 (the portable, relocatable build of github.com/jdx/ruby: OpenSSL, libyaml, zlib, libffi built in; YJIT available) with RubyGems and Bundler 4.0.20, irb, rake, rdbg, rbs, typeprof and Ruby's bundled gems (minitest, test-unit, ...). Gems install into $GEM_HOME (~/.local/share/gem/ruby/4.0.0), never into the toolchain; their programs into $GEM_HOME/bin. Gems with C code compile with the image's gcc and make (image variant gcc); many ship precompiled. No update check, no telemetry. ruby-help says how.",
+      "license": "(Ruby OR BSD-2-Clause) AND Apache-2.0 AND MIT AND Zlib AND LGPL-2.1-or-later AND BSD-3-Clause",
+      "homepage": "https://www.ruby-lang.org",
+      "commands": {
+        "ruby": "bin/ruby",
+        "gem": "bin/gem",
+        "bundle": "bin/bundle",
+        "bundler": "bin/bundler",
+        "irb": "bin/irb",
+        "rake": "bin/rake",
+        "erb": "bin/erb",
+        "rdoc": "bin/rdoc",
+        "rdbg": "bin/rdbg",
+        "racc": "bin/racc",
+        "rbs": "bin/rbs",
+        "typeprof": "bin/typeprof",
+        "ruby-help": "bin/ruby-help"
+      },
+      "env": {
+        "BUNDLE_DISABLE_VERSION_CHECK": "true"
+      },
+      "caches": {
+        "GEM_HOME": ".local/share/gem/ruby/4.0.0"
+      },
+      "hosts": [
+        "rubygems.org",
+        "index.rubygems.org"
+      ],
+      "allow": [
+        "github"
+      ],
+      "needs": {
+        "glibc": "2.17",
+        "libraries": [
+          "libgcc_s.so.1"
+        ]
+      },
+      "requires": [],
+      "arch": "aarch64",
+      "url": "https://github.com/c0decave/sandbox-ai-mcp/releases/download/toolchain-ruby-aarch64-9f234e27a0de/toolchain-ruby-aarch64.tar.xz",
+      "sha256": "9f234e27a0de9a7c7b45546b9a7ae94a1bad88417cb9e5b74a7d38b7fcc7bb63",
+      "size": 39370428,
+      "unpacked": 148073358,
+      "sources": [
+        {
+          "url": "https://github.com/jdx/ruby/releases/download/4.0.10-2/ruby-4.0.10.arm64_linux.tar.gz",
+          "sha256": "7fc0d41eeb2224105a9ec6d4376f6e3d0cf84889eb5e65916f3876ccb234e4f2"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/ruby/ruby/a704b7cd95a42cc0cf5f307137bf3aac0285b915/COPYING",
+          "sha256": "4ebe48076b3ee165fbb9350aa8a9552f8043c8ed8a7edca2089133d33c1ea45f"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/ruby/ruby/a704b7cd95a42cc0cf5f307137bf3aac0285b915/BSDL",
+          "sha256": "36a9a6e7347214bbba599a412617204e65bff065dcbe5c46f5cb454c80de9eb0"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/ruby/ruby/a704b7cd95a42cc0cf5f307137bf3aac0285b915/LEGAL",
+          "sha256": "a74812486cffbdc55141a5d9f165d782cbb202660d827622ec966237d4717b99"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/jdx/ruby/94d618703610522c90a859ebbabc729c280dcce1/recipes/dependencies.yml",
+          "sha256": "95714ef0f9f588c3c3e8026f40169b21c8e14403b1a72e388a5511ecf6e268f1"
+        }
+      ]
+    },
+    {
+      "name": "ruby",
+      "version": "4.0.10",
+      "title": "Ruby, RubyGems, Bundler",
+      "description": "Ruby 4.0.10 (the portable, relocatable build of github.com/jdx/ruby: OpenSSL, libyaml, zlib, libffi built in; YJIT available) with RubyGems and Bundler 4.0.20, irb, rake, rdbg, rbs, typeprof and Ruby's bundled gems (minitest, test-unit, ...). Gems install into $GEM_HOME (~/.local/share/gem/ruby/4.0.0), never into the toolchain; their programs into $GEM_HOME/bin. Gems with C code compile with the image's gcc and make (image variant gcc); many ship precompiled. No update check, no telemetry. ruby-help says how.",
+      "license": "(Ruby OR BSD-2-Clause) AND Apache-2.0 AND MIT AND Zlib AND LGPL-2.1-or-later AND BSD-3-Clause",
+      "homepage": "https://www.ruby-lang.org",
+      "commands": {
+        "ruby": "bin/ruby",
+        "gem": "bin/gem",
+        "bundle": "bin/bundle",
+        "bundler": "bin/bundler",
+        "irb": "bin/irb",
+        "rake": "bin/rake",
+        "erb": "bin/erb",
+        "rdoc": "bin/rdoc",
+        "rdbg": "bin/rdbg",
+        "racc": "bin/racc",
+        "rbs": "bin/rbs",
+        "typeprof": "bin/typeprof",
+        "ruby-help": "bin/ruby-help"
+      },
+      "env": {
+        "BUNDLE_DISABLE_VERSION_CHECK": "true"
+      },
+      "caches": {
+        "GEM_HOME": ".local/share/gem/ruby/4.0.0"
+      },
+      "hosts": [
+        "rubygems.org",
+        "index.rubygems.org"
+      ],
+      "allow": [
+        "github"
+      ],
+      "needs": {
+        "glibc": "2.17",
+        "libraries": [
+          "libgcc_s.so.1"
+        ]
+      },
+      "requires": [],
+      "arch": "x86_64",
+      "url": "https://github.com/c0decave/sandbox-ai-mcp/releases/download/toolchain-ruby-x86_64-6f8e42268720/toolchain-ruby-x86_64.tar.xz",
+      "sha256": "6f8e422687208d36f1bb91ccf23e1ddd5e27b666824332420e51acd7e7c93ea0",
+      "size": 39241092,
+      "unpacked": 144537120,
+      "sources": [
+        {
+          "url": "https://github.com/jdx/ruby/releases/download/4.0.10-2/ruby-4.0.10.x86_64_linux.tar.gz",
+          "sha256": "d3d209d2369105c59423c838e9c9942e65ebf491ba4a4f8da5dfaea6c2fce5c2"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/ruby/ruby/a704b7cd95a42cc0cf5f307137bf3aac0285b915/COPYING",
+          "sha256": "4ebe48076b3ee165fbb9350aa8a9552f8043c8ed8a7edca2089133d33c1ea45f"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/ruby/ruby/a704b7cd95a42cc0cf5f307137bf3aac0285b915/BSDL",
+          "sha256": "36a9a6e7347214bbba599a412617204e65bff065dcbe5c46f5cb454c80de9eb0"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/ruby/ruby/a704b7cd95a42cc0cf5f307137bf3aac0285b915/LEGAL",
+          "sha256": "a74812486cffbdc55141a5d9f165d782cbb202660d827622ec966237d4717b99"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/jdx/ruby/94d618703610522c90a859ebbabc729c280dcce1/recipes/dependencies.yml",
+          "sha256": "95714ef0f9f588c3c3e8026f40169b21c8e14403b1a72e388a5511ecf6e268f1"
         }
       ]
     },
