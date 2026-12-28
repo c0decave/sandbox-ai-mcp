@@ -1,0 +1,9 @@
+{
+  "client_id": "https://raw.githubusercontent.com/c0decave/sandbox-ai-mcp/main/docs/oauth/mcp-client.json",
+  "client_name": "sandbox-ai",
+  "client_uri": "https://github.com/c0decave/sandbox-ai",
+  "redirect_uris": ["http://127.0.0.1:47821/callback"],
+  "grant_types": ["authorization_code", "refresh_token"],
+  "response_types": ["code"],
+  "token_endpoint_auth_method": "none"
+}
