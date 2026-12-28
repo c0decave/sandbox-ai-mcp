@@ -170,6 +170,19 @@ library's store (`std-store/`) and the agent skill (`share/skill/`); the toolcha
 zig: PyPI) once it is old enough - for blood at once - and `--write blood` pins it from the release's `SHA256SUMS.txt`
 (version, both hashes, the day); then build and smoke-test it as every recipe.
 
+**Daily in CI** (`.github/workflows/toolchain-watch.yml`, the user 2026-12-28): a `schedule` trigger (05:17 UTC) and
+`workflow_dispatch`, permissions `contents: read` and `issues: write` only, the `GITHUB_TOKEN`, `actions/checkout`
+pinned by commit and `gh`. It runs `scripts/toolchain_watch.py --issue OWNER/REPO`, which keeps ONE issue ("Newer
+toolchain releases", found by a marker in its body) in step: opened or updated while a recipe is behind (a table:
+pinned, newest, released, the rule, and how to pin it - `--write NAME` or by hand), left alone when its text would not
+change, closed when every watched recipe is current, and not closed while a source could not be read (a warning in the
+run). It writes nothing to the repository: no `--write`, no branch, commit or pull request. Locally, without `gh`:
+
+```bash
+python3 scripts/toolchain_watch.py                                   # the table
+python3 scripts/toolchain_watch.py --issue c0decave/sandbox-ai-mcp --dry-run   # the issue it would write
+```
+
 ## Versions
 
 Each version of a toolchain is a recipe of its own: `toolchains/NAME/toolchain.json` is the newest (its ID is NAME),

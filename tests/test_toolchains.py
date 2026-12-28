@@ -871,6 +871,85 @@ class Watch(unittest.TestCase):
         self.assertEqual(self.asked, [])
 
 
+class WatchIssue(unittest.TestCase):
+    """The daily workflow toolchain-watch.yml keeps ONE issue in step (toolchain_watch.py --issue): opened or
+    updated while a recipe is behind, closed when all are current, quiet otherwise; it writes nothing to the
+    repository."""
+    BEHIND = [{"name": "blood", "pinned": "0.0.25", "newest": "0.0.26", "released": "2026-12-28", "min_age_days": 0,
+               "source": "anomalyco/blood", "behind": True},
+              {"name": "zig", "pinned": "0.17.1", "newest": "0.17.1", "released": "2026-11-05", "min_age_days": 14,
+               "source": "pypi:ziglang", "behind": False}]
+    CURRENT = [{**BEHIND[0], "newest": "0.0.25", "behind": False}, BEHIND[1]]
+
+    def gh(self, issues):
+        calls = []
+
+        def run(arguments, text=None):
+            calls.append((arguments[:2], text))
+            return json.dumps(issues) if arguments[:2] == ["issue", "list"] else ""
+        return run, calls
+
+    def test_the_body_lists_what_is_behind_and_how_to_pin_it(self):
+        self.assertIsNone(watch.issue_body(self.CURRENT))
+        body = watch.issue_body(self.BEHIND)
+        self.assertTrue(body.startswith(watch.ISSUE_MARKER))
+        self.assertIn("| blood | 0.0.25 | 0.0.26 | 2026-12-28 | 0 days |", body)
+        self.assertIn("`python3 scripts/toolchain_watch.py --write blood`", body)
+        self.assertNotIn("| zig |", body)
+        self.assertEqual(body, watch.issue_body(list(reversed(self.BEHIND))))  # no date, no order: no churn
+
+    def test_one_issue_is_opened_updated_left_or_closed(self):
+        run, calls = self.gh([{"number": 3, "body": "someone else's issue"}])
+        self.assertEqual(watch.sync_issue(self.BEHIND, "o/r", run), "created")
+        self.assertEqual(calls[-1], (["issue", "create"], watch.issue_body(self.BEHIND)))
+        body = watch.issue_body(self.BEHIND)
+        run, calls = self.gh([{"number": 7, "body": body.replace("\n", "\r\n")}])
+        self.assertEqual(watch.sync_issue(self.BEHIND, "o/r", run), "#7 unchanged")
+        self.assertEqual(len(calls), 1)
+        run, calls = self.gh([{"number": 7, "body": watch.ISSUE_MARKER + "\nolder"}])
+        self.assertEqual(watch.sync_issue(self.BEHIND, "o/r", run), "#7 updated")
+        self.assertEqual(calls[-1][0], ["issue", "edit"])
+        run, calls = self.gh([{"number": 7, "body": body}])
+        self.assertEqual(watch.sync_issue(self.CURRENT, "o/r", run), "closed #7")
+        self.assertEqual(calls[-1][0], ["issue", "close"])
+
+    def test_quiet_when_nothing_is_new_and_no_close_on_an_unread_source(self):
+        run, calls = self.gh([])
+        self.assertEqual(watch.sync_issue(self.CURRENT, "o/r", run), "nothing to do")
+        self.assertEqual([c[0] for c in calls], [["issue", "list"]])
+        run, calls = self.gh([{"number": 7, "body": watch.ISSUE_MARKER}])
+        unread = [self.CURRENT[0], {**self.CURRENT[1], "error": "URLError: down"}]
+        self.assertEqual(watch.sync_issue(unread, "o/r", run), "nothing to do")
+        self.assertEqual([c[0] for c in calls], [["issue", "list"]])
+
+    def test_the_dry_run_prints_the_issue_and_calls_no_gh(self):
+        out = io.StringIO()
+        with mock.patch.object(watch, "watched", return_value=["blood", "zig"]), \
+                mock.patch.object(watch, "row", side_effect=lambda ident, today: next(
+                    r for r in self.BEHIND if r["name"] == ident)), \
+                mock.patch.object(watch, "run_gh", side_effect=AssertionError("gh called")), \
+                mock.patch.object(watch.subprocess, "run", side_effect=AssertionError("a program started")), \
+                contextlib.redirect_stdout(out):
+            self.assertEqual(watch.main(["--issue", "o/r", "--dry-run"]), 0)
+        self.assertIn("would open or update the issue 'Newer toolchain releases' of o/r", out.getvalue())
+        self.assertIn("| blood | 0.0.25 | 0.0.26 |", out.getvalue())
+
+    def test_the_workflow_is_daily_reads_the_repository_and_writes_only_the_issue(self):
+        text = (ROOT / ".github" / "workflows" / "toolchain-watch.yml").read_text(encoding="utf-8")
+        triggers = text[text.index("\non:"):text.index("\npermissions:")]
+        self.assertEqual(re.findall(r"^  ([a-z_]+):", triggers, re.M), ["schedule", "workflow_dispatch"])
+        self.assertRegex(triggers, r'cron: "[0-9]+ [0-9]+ \* \* \*"')
+        permissions = text[text.index("\npermissions:"):text.index("\nconcurrency:")]
+        self.assertEqual(re.findall(r"^  ([a-z-]+): (\w+)", permissions, re.M), [("contents", "read"), ("issues", "write")])
+        self.assertEqual(text.count("permissions:"), 1)  # no job widens them
+        for action in re.findall(r"uses: (\S+)", text):
+            self.assertRegex(action, r"@[0-9a-f]{40}$")  # pinned by commit, as in the other workflows
+        self.assertIn("persist-credentials: false", text)
+        self.assertNotIn("--write", text.replace("no --write", ""))
+        self.assertEqual(re.findall(r"secrets\.(\w+)", text), ["GITHUB_TOKEN"])
+        self.assertIn('toolchain_watch.py --issue "${GITHUB_REPOSITORY}"', text)
+
+
 class AndroidSdk(unittest.TestCase):
     """toolchains/android-sdk: the Android SDK as a toolchain built on the user's machine. Google's license forbids
     passing it on (section 3.4), so nothing of it is built, fetched or published by this repository."""

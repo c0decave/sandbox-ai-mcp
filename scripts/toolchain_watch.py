@@ -7,6 +7,11 @@
     scripts/toolchain_watch.py --json        the rows as JSON
     scripts/toolchain_watch.py --write NAME  pin NAME's newest release: its version, the SHA-256 of each download
                                              from the release's checksum file ("sums"), the day it was released
+    scripts/toolchain_watch.py --issue OWNER/REPO [--dry-run]
+                                             keep ONE GitHub issue of the repository in step (the daily workflow
+                                             toolchain-watch.yml): opened or updated while a recipe is behind,
+                                             closed when all are current, left alone when nothing is new or a
+                                             source could not be read; --dry-run prints the issue and calls no gh
 
 A recipe is watched when it says where (its "watch", scripts/toolchain.py): {"github": "OWNER/REPO"[, "sums": ASSET]}
 - the repository's releases, drafts never, pre-releases only for a pin that is one - or {"pypi": "PACKAGE"} - its
@@ -30,6 +35,7 @@ import datetime
 import importlib.util
 import json
 import re
+import subprocess
 import sys
 import urllib.error
 import urllib.parse
@@ -42,6 +48,7 @@ tc = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(tc)
 
 LIMIT = 8 << 20  # bytes of one answer
+WATCH_REPO = re.compile(r"[A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100}")
 SUMS_LINE = re.compile(r"([0-9a-f]{64}) [ *]?(\S+)")
 
 
@@ -167,13 +174,88 @@ def write(name: str, today: datetime.date, root: Path = ROOT, get=http_get) -> d
     return {**found, "written": found["newest"]}
 
 
+ISSUE_TITLE = "Newer toolchain releases"
+ISSUE_MARKER = "<!-- toolchain-watch: kept by scripts/toolchain_watch.py --issue -->"
+
+
+def issue_body(rows: list[dict], root: Path = ROOT) -> str | None:
+    """The body of the issue for ROWS, or None when no recipe is behind. The same rows give the same text (no
+    date in it): an unchanged state is not edited again."""
+    behind = [r for r in rows if r.get("behind")]
+    if not behind:
+        return None
+    lines = [ISSUE_MARKER, "", "Upstream has a newer release than these recipes pin (`scripts/toolchain_watch.py`; "
+             "old enough: 14 days, `AGE_EXEMPT` at once):", "",
+             "| toolchain | pinned | newest | released | rule | source | to pin it |", "|---|---|---|---|---|---|---|"]
+    for r in sorted(behind, key=lambda r: r["name"]):
+        watch = tc.load(r["name"], root).get("watch") or {}
+        source = (f"[{watch['github']}](https://github.com/{watch['github']}/releases)" if "github" in watch
+                  else f"[PyPI {watch['pypi']}](https://pypi.org/project/{watch['pypi']}/)")
+        how = (f"`python3 scripts/toolchain_watch.py --write {r['name']}`" if "sums" in watch
+               else f"by hand: `toolchains/{r['name']}/toolchain.json`")
+        lines.append(f"| {r['name']} | {r['pinned']} | {r['newest']} | {r['released']} | {r['min_age_days']} days | "
+                     f"{source} | {how} |")
+    lines += ["", "Then `python3 scripts/toolchain.py check`, build and smoke-test it as every recipe "
+              "(docs/TOOLCHAINS.md). This issue is updated daily and closed when every recipe is current."]
+    return "\n".join(lines) + "\n"
+
+
+def run_gh(arguments: list[str], text: str | None = None) -> str:
+    result = subprocess.run(["gh", *arguments], input=text, capture_output=True, text=True, timeout=120)
+    if result.returncode != 0:
+        raise RuntimeError(f"gh {' '.join(arguments[:2])}: {(result.stderr or result.stdout).strip()[-500:]}")
+    return result.stdout
+
+
+def sync_issue(rows: list[dict], repo: str, gh=run_gh, root: Path = ROOT) -> str:
+    """Keep the one issue of REPO (found by ISSUE_MARKER among its open issues) in step with ROWS: what was done."""
+    body = issue_body(rows, root)
+    issues = [i for i in json.loads(gh(["issue", "list", "--repo", repo, "--state", "open", "--limit", "200",
+                                        "--json", "number,body"]) or "[]") if ISSUE_MARKER in (i.get("body") or "")]
+    if body is not None:
+        if not issues:
+            gh(["issue", "create", "--repo", repo, "--title", ISSUE_TITLE, "--body-file", "-"], body)
+            return "created"
+        if issues[0]["body"].replace("\r\n", "\n").strip() == body.strip():
+            return f"#{issues[0]['number']} unchanged"
+        gh(["issue", "edit", str(issues[0]["number"]), "--repo", repo, "--body-file", "-"], body)
+        return f"#{issues[0]['number']} updated"
+    if issues and not any(r.get("error") for r in rows):  # (a source that could not be read: state unknown)
+        for issue in issues:
+            gh(["issue", "close", str(issue["number"]), "--repo", repo, "--comment",
+                "Every watched recipe pins the newest release again (scripts/toolchain_watch.py)."])
+        return "closed " + ", ".join(f"#{i['number']}" for i in issues)
+    return "nothing to do"
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--check", action="store_true", help="exit status 1 when a recipe is behind")
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--write", metavar="NAME", help="pin NAME's newest release in its recipe")
+    parser.add_argument("--issue", metavar="OWNER/REPO", help="keep the repository's one watch issue in step")
+    parser.add_argument("--dry-run", action="store_true", help="with --issue: print the issue, call no gh")
     parser.add_argument("--date", type=datetime.date.fromisoformat, default=datetime.date.today())
     opts = parser.parse_args(argv)
+    if opts.issue:
+        if not WATCH_REPO.fullmatch(opts.issue):
+            parser.error("--issue takes OWNER/REPO")
+        rows = [row(ident, opts.date) for ident in watched()]
+        for r in rows:
+            if r.get("error"):
+                print(f"::warning title=toolchain watch: {r['name']}::{r['error']}")
+        if opts.dry_run:
+            body = issue_body(rows)
+            print(f"would open or update the issue {ISSUE_TITLE!r} of {opts.issue}:\n\n{body}" if body else
+                  f"nothing is behind: an open watch issue of {opts.issue} would be closed"
+                  + (" - not now, a source could not be read" if any(r.get("error") for r in rows) else ""))
+            return 0
+        try:
+            print(f"{opts.issue}: {sync_issue(rows, opts.issue)}")
+        except (RuntimeError, OSError, ValueError, subprocess.TimeoutExpired) as exc:
+            print(f"::error title=toolchain watch issue::{exc}")
+            return 2
+        return 0
     if opts.write:
         try:
             result = write(opts.write, opts.date)

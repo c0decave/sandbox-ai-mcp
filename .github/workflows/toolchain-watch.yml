@@ -1,0 +1,37 @@
+name: toolchain-watch
+
+# Daily: does upstream have a newer release than a toolchain recipe pins? scripts/toolchain_watch.py reads the
+# sources each recipe's "watch" names (GitHub releases, PyPI) - a release is "newer" once it is 14 days old, a name of
+# AGE_EXEMPT (blood) at once - and keeps ONE issue of this repository in step: opened or updated while a recipe is
+# behind, closed when every one is current, nothing at all when nothing is new (a source that could not be read is a
+# warning and leaves the issue as it is). It writes nothing to the repository: no --write, no branch, no commit,
+# no pull request - pinning stays a decision (docs/TOOLCHAINS.md). Locally: scripts/toolchain_watch.py --issue
+# OWNER/REPO --dry-run prints the issue without calling gh.
+
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: toolchain-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Newer upstream releases, the one issue in step
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 scripts/toolchain_watch.py || true  # (the table; exit 2: a source could not be read, warned below)
+          python3 scripts/toolchain_watch.py --issue "${GITHUB_REPOSITORY}"
