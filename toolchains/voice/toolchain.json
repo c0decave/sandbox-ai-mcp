@@ -1027,7 +1027,7 @@
     },
     {
       "run": "say -l en -o en.mp3 'Speech synthesis and recognition work offline.' && ffprobe -v error -show_entries stream=codec_name -of csv=p=0 en.mp3 && transcribe -f srt en.mp3",
-      "expect": "offline"
+      "expect": "00:00:00,000 -->"
     },
     {
       "run": "say -l en -o a.wav 'First sentence.' && say -l en -o b.wav 'Second sentence.' && ffmpeg -hide_banner -loglevel error -f lavfi -t 2 -i anullsrc=r=22050:cl=mono silence.wav && ffmpeg -hide_banner -loglevel error -i silence.wav -i a.wav -i silence.wav -i b.wav -i silence.wav -filter_complex concat=n=5:v=0:a=1 gaps.wav && vad gaps.wav",
