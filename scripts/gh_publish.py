@@ -22,12 +22,21 @@ TRIES = 6
 
 
 def gh(*args: str) -> subprocess.CompletedProcess:
-    return subprocess.run(["gh", *args], capture_output=True, text=True, timeout=600)  # noqa: S603,S607
+    """gh ARGS; one that runs past its time (an upload: GH_PUBLISH_UPLOAD_TIMEOUT, 1800 s; anything else 600 s) is a
+    failed try like an HTTP 500, tried again - CI run 52289818421: the 245 MiB music archive's upload ran past 600 s
+    and the TimeoutExpired ended the job without a second try."""
+    upload = len(args) > 1 and args[1] == "upload"
+    limit = float(os.environ.get("GH_PUBLISH_UPLOAD_TIMEOUT", "1800")) if upload else 600
+    try:
+        return subprocess.run(["gh", *args], capture_output=True, text=True, timeout=limit)  # noqa: S603,S607
+    except subprocess.TimeoutExpired:
+        return subprocess.CompletedProcess(["gh", *args], 124, "", f"gh {' '.join(args[:2])} timed out after {limit:g} s")
 
 
 def assets(tag: str) -> list[str] | None:
     """The file names of release TAG, None when there is no such release (or it could not be read)."""
-    done = gh("release", "view", tag, "--json", "assets", "--jq", ".assets[].name")
+    done = gh("release", "view", tag, "--json", "assets", "--jq",
+              '.assets[] | select(.state == "uploaded") | .name')  # (an asset of a cut upload is not)
     if done.returncode != 0:
         return None
     return [line.strip() for line in done.stdout.splitlines() if line.strip()]

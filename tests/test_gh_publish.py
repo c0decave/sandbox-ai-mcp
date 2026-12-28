@@ -51,6 +51,10 @@ if verb == "create":
     state["releases"][tag] = [os.path.basename(a) for a in args[3:] if not a.startswith("-") and os.path.exists(a)]
     save(); sys.exit(0)
 if verb == "upload":
+    if state.get("hang_uploads", 0):
+        state["hang_uploads"] -= 1
+        save()
+        import time; time.sleep(30)
     if tag not in state["releases"]:
         save(); print("release not found", file=sys.stderr); sys.exit(1)
     for a in args[3:]:
@@ -78,9 +82,9 @@ class Publish(unittest.TestCase):
         self.env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
                     "FAKE_GH_STATE": str(self.state), "GH_PUBLISH_BACKOFF": "0"}
 
-    def run_publish(self, releases=None, fail=None, create_then_fail=False, extra=()):
+    def run_publish(self, releases=None, fail=None, create_then_fail=False, extra=(), hang_uploads=0):
         self.state.write_text(json.dumps({"releases": releases or {}, "fail": fail or {}, "calls": [],
-                                          "create_then_fail": create_then_fail}))
+                                          "create_then_fail": create_then_fail, "hang_uploads": hang_uploads}))
         done = subprocess.run([sys.executable, str(SCRIPT), "rootfs-demo-abc", "--title", "rootfs-demo-abc",
                                "--notes", "notes", "--target", "0" * 40, *extra, str(self.file)],
                               env=self.env, capture_output=True, text=True, timeout=60)
@@ -111,6 +115,14 @@ class Publish(unittest.TestCase):
         done, state = self.run_publish(fail={"upload": 3})
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(state["releases"]["rootfs-demo-abc"], ["rootfs-demo.tar.gz"])
+
+    def test_an_upload_that_runs_past_its_time_is_tried_again(self):
+        self.env["GH_PUBLISH_UPLOAD_TIMEOUT"] = "1"
+        done, state = self.run_publish(hang_uploads=1)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("timed out after 1 s", done.stderr)
+        self.assertEqual(state["releases"]["rootfs-demo-abc"], ["rootfs-demo.tar.gz"])
+        self.assertEqual(len([c for c in state["calls"] if c[1] == "upload"]), 2)
 
     def test_it_gives_up_after_its_tries_and_says_why(self):
         done, _ = self.run_publish(fail={"create": 99})
