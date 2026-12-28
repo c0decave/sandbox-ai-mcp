@@ -257,6 +257,92 @@
       ]
     },
     {
+      "name": "blood",
+      "version": "0.0.25",
+      "title": "Blood",
+      "description": "Blood, Anomaly's language (pre-alpha: no compatibility before 1.0, crypto and TLS unaudited): blood check, test, build, run, lint, pkg, lsp, guide, with its standard library. It compiles with zig cc of the toolchain zig (BLOOD_CC, BLOOD_WASM_LD): native programs and WebAssembly (--target wasm32, wasm32-wasi). Agents: run blood-skill first - Blood's own skill, correct code beside common mistakes (blood-skill traps: the pitfalls; BLOOD_SKILL names SKILL.md); blood guide std lists the standard library. Loop: blood test; finish: blood check, blood lint. Caches: ~/.cache/blood. blood update is refused and a project's pinned compiler is never fetched (BLOOD_TOOLCHAIN=local). Packages (blood pkg add) come from GitHub. CPUs: x86_64 Haswell or newer, aarch64 armv8.2-a or newer (BLOOD_CPU=generic for older).",
+      "license": "MIT AND Apache-2.0 AND BSD-3-Clause AND Unicode-3.0 AND HPND-sell-variant AND LicenseRef-FDLIBM AND (Apache-2.0 WITH LLVM-exception OR BSL-1.0)",
+      "homepage": "https://blood-lang.org",
+      "commands": {
+        "blood": "bin/blood",
+        "blood-skill": "bin/blood-skill"
+      },
+      "env": {
+        "BLOOD_CC": "{prefix}/libexec/clang",
+        "BLOOD_DIRECT_LD": "0",
+        "BLOOD_SKILL": "{prefix}/share/skill/SKILL.md",
+        "BLOOD_TOOLCHAIN": "local",
+        "BLOOD_TOOLCHAIN_AUTO": "0",
+        "BLOOD_WASM_LD": "{prefix}/libexec/wasm-ld"
+      },
+      "caches": {},
+      "hosts": [],
+      "allow": [
+        "github"
+      ],
+      "needs": {
+        "glibc": "2.27",
+        "libraries": []
+      },
+      "requires": [
+        "zig"
+      ],
+      "arch": "aarch64",
+      "url": "https://github.com/c0decave/sandbox-ai-mcp/releases/download/toolchain-blood-aarch64-720f246f115c/toolchain-blood-aarch64.tar.xz",
+      "sha256": "720f246f115c1e2dea1713ba98d43c0f02e1a881eab3fe237283faf608647f3b",
+      "size": 102534856,
+      "unpacked": 260129604,
+      "sources": [
+        {
+          "url": "https://github.com/anomalyco/blood/releases/download/v0.0.25/blood-0.0.25-linux-arm64.tar.gz",
+          "sha256": "68a0dd09f4386ee8a39c4120857e015fc94afa1830ca98341bb7a0fb294b2249"
+        }
+      ]
+    },
+    {
+      "name": "blood",
+      "version": "0.0.25",
+      "title": "Blood",
+      "description": "Blood, Anomaly's language (pre-alpha: no compatibility before 1.0, crypto and TLS unaudited): blood check, test, build, run, lint, pkg, lsp, guide, with its standard library. It compiles with zig cc of the toolchain zig (BLOOD_CC, BLOOD_WASM_LD): native programs and WebAssembly (--target wasm32, wasm32-wasi). Agents: run blood-skill first - Blood's own skill, correct code beside common mistakes (blood-skill traps: the pitfalls; BLOOD_SKILL names SKILL.md); blood guide std lists the standard library. Loop: blood test; finish: blood check, blood lint. Caches: ~/.cache/blood. blood update is refused and a project's pinned compiler is never fetched (BLOOD_TOOLCHAIN=local). Packages (blood pkg add) come from GitHub. CPUs: x86_64 Haswell or newer, aarch64 armv8.2-a or newer (BLOOD_CPU=generic for older).",
+      "license": "MIT AND Apache-2.0 AND BSD-3-Clause AND Unicode-3.0 AND HPND-sell-variant AND LicenseRef-FDLIBM AND (Apache-2.0 WITH LLVM-exception OR BSL-1.0)",
+      "homepage": "https://blood-lang.org",
+      "commands": {
+        "blood": "bin/blood",
+        "blood-skill": "bin/blood-skill"
+      },
+      "env": {
+        "BLOOD_CC": "{prefix}/libexec/clang",
+        "BLOOD_DIRECT_LD": "0",
+        "BLOOD_SKILL": "{prefix}/share/skill/SKILL.md",
+        "BLOOD_TOOLCHAIN": "local",
+        "BLOOD_TOOLCHAIN_AUTO": "0",
+        "BLOOD_WASM_LD": "{prefix}/libexec/wasm-ld"
+      },
+      "caches": {},
+      "hosts": [],
+      "allow": [
+        "github"
+      ],
+      "needs": {
+        "glibc": "2.27",
+        "libraries": []
+      },
+      "requires": [
+        "zig"
+      ],
+      "arch": "x86_64",
+      "url": "https://github.com/c0decave/sandbox-ai-mcp/releases/download/toolchain-blood-x86_64-f27092f658eb/toolchain-blood-x86_64.tar.xz",
+      "sha256": "f27092f658eb6158c4b49f603fc107b79bb4b07bf611a7b48bb77a57559ba3eb",
+      "size": 106284884,
+      "unpacked": 269438305,
+      "sources": [
+        {
+          "url": "https://github.com/anomalyco/blood/releases/download/v0.0.25/blood-0.0.25-linux-x86_64.tar.gz",
+          "sha256": "0c5e90877eda2a174500dbe02f37b35b0c5e771a7e60919b3eb42cb517fd7e84"
+        }
+      ]
+    },
+    {
       "name": "cc",
       "version": "0.17.1-1",
       "title": "C and C++ (zig cc), CMake, Ninja",
