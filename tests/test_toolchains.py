@@ -30,7 +30,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parent.parent
 CHECKOUT = os.environ.get("SANDBOX_AI_CHECKOUT")
 TODAY = datetime.date(2026, 11, 22)
-RECIPES_DAY = datetime.date(2026, 12, 28)  # what the recipes of this repository are held to (the newest pins: art)
+RECIPES_DAY = datetime.date(2026, 12, 28)  # what the recipes of this repository are held to (the newest pins: art, music)
 
 
 def load(name):
@@ -45,6 +45,7 @@ make = load("make_toolchains")
 sign = load("sign_toolchains")
 smoke = load("toolchain_smoke")
 qt = load("qt_recipe")
+music = load("music_recipe")
 
 
 def tar_bytes(members, mode="w:gz"):
@@ -1716,3 +1717,229 @@ class Art(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class StepArches(unittest.TestCase):
+    """A step may be for some architectures only ("arches"): LilyPond publishes its Linux build for x86_64 alone."""
+
+    def setUp(self):
+        self.repo = Repo(self)
+
+    def test_a_step_of_one_architecture_runs_for_it_alone(self):
+        data = tar_bytes({"pkg/bin/tool": b"#!/bin/sh\necho tool\n"})
+        sha = self.repo.serve("https://example.org/tool.tar.gz", data)
+        self.repo.recipe(arches=["x86_64", "aarch64"], commands={"tool": "bin/tool"}, env={}, hosts=[], build=[
+            {"fetch": "tool.tar.gz", "url": "https://example.org/tool.tar.gz", "sha256": sha,
+             "released": "2026-01-01", "arches": ["x86_64"]},
+            {"unpack": "tool.tar.gz", "to": ".", "strip": 1, "arches": ["x86_64"]},
+            {"write": "bin/tool", "text": "#!/bin/sh\necho not here\n", "mode": "755", "arches": ["aarch64"]},
+            {"write": "both.txt", "text": "{arch}\n"}])
+        meta = self.repo.build("demo")
+        tree = self.repo.root / "out/tree-demo-x86_64"
+        self.assertEqual((tree / "bin/tool").read_text(), "#!/bin/sh\necho tool\n")
+        self.assertEqual((tree / "both.txt").read_text(), "x86_64\n")
+        self.assertEqual([source["url"] for source in meta["entry"]["sources"]], ["https://example.org/tool.tar.gz"])
+        meta = tc.build("demo", "aarch64", self.repo.root / "out", today=TODAY, root=self.repo.root,
+                        opener=self.repo.opener)
+        tree = self.repo.root / "out/tree-demo-aarch64"
+        self.assertEqual((tree / "bin/tool").read_text(), "#!/bin/sh\necho not here\n")
+        self.assertEqual(meta["entry"]["sources"], [])  # nothing was fetched for aarch64
+
+    def test_arches_names_the_recipes_own(self):
+        base = {"name": "x", "version": "1", "title": "X", "description": "x", "license": "MIT", "homepage": "h",
+                "arches": ["x86_64"], "commands": {"x": "bin/x"}}
+        for arches in (["aarch64"], [], "x86_64", ["x86_64", "x86_64"]):
+            problems = tc.problems_of({**base, "build": [
+                {"fetch": "a", "url": "https://example.org/a", "sha256": "0" * 64, "released": "2026-01-01"},
+                {"copy": "a", "to": "bin/x", "mode": "755", "arches": arches}]}, TODAY)
+            self.assertTrue(any("arches must be a list of the recipe's arches" in p for p in problems), arches)
+        # the pins of a step are checked for its architectures only (a URL for x86_64 alone is enough)
+        self.assertEqual(tc.problems_of({**base, "arches": ["x86_64", "aarch64"], "build": [
+            {"fetch": "a", "url": {"x86_64": "https://example.org/a"}, "sha256": {"x86_64": "0" * 64},
+             "released": "2026-01-01", "arches": ["x86_64"]},
+            {"copy": "a", "to": "bin/x", "mode": "755", "arches": ["x86_64"]},
+            {"write": "bin/x", "text": "#!/bin/sh\n", "mode": "755", "arches": ["aarch64"]}]}, TODAY), [])
+
+
+class Music(unittest.TestCase):
+    """The toolchain music (the user, 2026-12-28: "eine fuer musikalische arbeiten"): engraving, MIDI, SoundFont
+    rendering, effects, analysis. Its recipe is written by scripts/music_recipe.py; its wrappers run here against
+    stand-ins (nothing of an upstream download is run)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.recipe = tc.load("music")
+        cls.writes = {step["write"]: step for step in cls.recipe["build"] if "write" in step}
+
+    def test_what_it_offers_and_that_it_reaches_no_host(self):
+        recipe = self.recipe
+        self.assertEqual(sorted(recipe["commands"]),
+                         sorted(["lilypond", "musicxml2ly", "midi2ly", "abc2ly", "convert-ly", "etf2ly", "ffmpeg",
+                                 "ffprobe", "engrave", "midi-render", "audio-analyze", "music-help"]))
+        self.assertEqual((recipe["hosts"], recipe["allow"], recipe["caches"]), ([], [], {}))
+        self.assertEqual(recipe["env"], {"PYTHONPATH": "{prefix}/python"})
+        self.assertEqual(recipe["requires"], ["python", "node"])  # the wheels are CPython 3.14's; midi-render is JS
+        self.assertEqual(recipe["arches"], ["x86_64", "aarch64"])
+        self.assertIn("x86_64 only", recipe["description"])
+        self.assertEqual(tc.problems_of(recipe, RECIPES_DAY), [])
+
+    def test_lilypond_is_fetched_for_x86_64_alone_and_its_commands_say_so_on_aarch64(self):
+        steps = self.recipe["build"]
+        for step in steps:
+            if "lilypond" in json.dumps(step) and "write" not in step:
+                self.assertIn("arches", step, step)
+        for command in music.LILYPOND_COMMANDS:
+            links = {tuple(step["arches"]): step["to"] for step in steps if step.get("link") == f"bin/{command}"}
+            self.assertEqual(links, {("x86_64",): f"../lilypond/bin/{command}",
+                                     ("aarch64",): "../libexec/lilypond-not-on-aarch64"})
+        # Guile's compiled caches are unpacked after the sources (sandbox-ai keeps no file times: a .go older than its
+        # .scm is compiled anew, which failed), and LilyPond's relocation file names their new place
+        moves = {step["move"]: step["to"] for step in steps if "move" in step}
+        self.assertEqual(moves, {"lilypond/lib/guile/3.0/ccache": "lilypond/zz-ccache/guile",
+                                 "lilypond/lib/lilypond/2.26.0/ccache": "lilypond/zz-ccache/lilypond"})
+        self.assertGreater("lilypond/zz-ccache", "lilypond/share")
+        self.assertIn("GUILE_LOAD_COMPILED_PATH=$INSTALLER_PREFIX/zz-ccache/lilypond",
+                      self.writes["lilypond/etc/relocate/guile.reloc"]["text"])
+        self.assertIn("newer than compiled", json.dumps(self.recipe["smoke"]))
+        # pydub's audioop: audioop-lts inside pydub's package (its own pyaudioop failed at a fade on 3.14), and the
+        # smoke test fades
+        unpacks = {step["unpack"]: step["to"] for step in steps if "unpack" in step}
+        self.assertEqual(unpacks["audioop_lts.whl"], "python/pydub/_audioop_lts")
+        self.assertIn("python/pydub/_audioop_lts/__init__.py", self.writes)
+        patch = next(step for step in steps if step.get("replace") == "python/pydub/utils.py")
+        self.assertTrue(patch["with"].startswith("    from ._audioop_lts import audioop"))
+        self.assertIn("fade_in", json.dumps(self.recipe["smoke"]))
+        stub = self.writes["libexec/lilypond-not-on-aarch64"]
+        self.assertEqual(stub["arches"], ["aarch64"])
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "lilypond"
+            path.write_text(stub["text"])
+            result = subprocess.run(["/bin/sh", str(path), "--version"], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 127)
+        self.assertIn("lilypond: LilyPond is in the toolchain music on x86_64 only", result.stderr)
+        self.assertIn("engrave score.musicxml", result.stderr)
+
+    def test_the_recipe_is_what_the_script_writes_from_its_files(self):
+        for path, name in (("libexec/engrave.py", "engrave.py"), ("libexec/audio-analyze.py", "audio-analyze.py"),
+                           ("lib/midi-render/midi-render.mjs", "midi-render.mjs"), ("README.md", "README.md"),
+                           ("bin/engrave", "engrave.sh"), ("bin/audio-analyze", "audio-analyze.sh"),
+                           ("bin/midi-render", "midi-render.sh"), ("bin/music-help", "music-help.sh")):
+            self.assertEqual(self.writes[path]["text"], music.text(name), path)
+        # every wheel of WHEELS, and nothing else, from PyPI's file host, pinned for both architectures or pure
+        wheels = {step["fetch"]: step for step in self.recipe["build"] if step.get("fetch", "").endswith(".whl")}
+        self.assertEqual(sorted(wheels), sorted(re.sub(r"[^a-z0-9]+", "_", name.lower()) + ".whl"
+                                                for name, _ in (*music.WHEELS, music.AUDIOOP)))
+        for name, version in (*music.WHEELS, music.AUDIOOP):
+            step = wheels[re.sub(r"[^a-z0-9]+", "_", name.lower()) + ".whl"]
+            for arch in ("x86_64", "aarch64"):
+                url = tc.for_arch(step["url"], arch, name)
+                self.assertTrue(url.startswith("https://files.pythonhosted.org/packages/"), url)
+                self.assertIn(f"-{version}-", url)
+                self.assertRegex(tc.for_arch(step["sha256"], arch, name), "^[0-9a-f]{64}$")
+                self.assertTrue(music.fits(url.rsplit("/", 1)[1], arch) or music.fits(url.rsplit("/", 1)[1], None))
+        self.assertEqual({name.replace("_", "-") for name in music.REQUESTED} - {name for name, _ in music.WHEELS}, set())
+        # the npm tarballs are pinned by the registry's SHA-512, the rest by SHA-256
+        npm = [step for step in self.recipe["build"] if step.get("fetch", "").endswith(".tgz")]
+        self.assertEqual(len(npm), 3)
+        self.assertTrue(all(re.fullmatch("[0-9a-f]{128}", step["sha512"]) for step in npm))
+
+    def test_the_wheel_chosen_is_cpython_3_14_on_manylinux_2_28_and_never_free_threaded(self):
+        fits = music.fits
+        self.assertTrue(fits("numpy-2.5.5-cp314-cp314-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl", "aarch64"))
+        self.assertFalse(fits("numpy-2.5.5-cp314-cp314t-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", "x86_64"))
+        self.assertFalse(fits("numpy-2.5.5-cp313-cp313-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", "x86_64"))
+        self.assertFalse(fits("numpy-2.5.5-cp314-cp314-musllinux_1_2_x86_64.whl", "x86_64"))
+        self.assertFalse(fits("x-1-cp314-cp314-manylinux_2_34_x86_64.whl", "x86_64"))  # newer than the images
+        self.assertTrue(fits("verovio-6.4.1-cp310-abi3-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", "x86_64"))
+        self.assertTrue(fits("pypdfium2-5.15.2-py3-none-manylinux_2_17_aarch64.manylinux2014_aarch64.whl",
+                             "aarch64"))
+        self.assertTrue(fits("mido-1.3.3-py3-none-any.whl", None))
+        self.assertFalse(fits("soundfile-0.14.0-py2.py3-none-any.whl", "x86_64"))
+        self.assertTrue(fits("soundfile-0.14.0-py2.py3-none-manylinux_2_28_x86_64.whl", "x86_64"))
+
+    def test_no_text_of_a_write_step_names_a_variable_but_the_prefix(self):
+        for path, step in self.writes.items():
+            names = set(re.findall(r"\{([a-z][a-z0-9_]*)\}", step["text"]))
+            self.assertLessEqual(names, {"prefix"}, path)
+
+    def tree(self):
+        """A prefix with the wrappers and stand-ins for the programs they start (python3.14, node)."""
+        tree = Path(tempfile.mkdtemp(prefix="music-test-"))
+        self.addCleanup(shutil.rmtree, tree, True)
+        for path in ("bin/engrave", "bin/audio-analyze", "bin/midi-render", "bin/music-help", "README.md"):
+            target = tree / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(self.writes[path]["text"].replace("{prefix}", str(tree))
+                              .replace("/opt/toolchains/python/", f"{tree}/python-toolchain/")
+                              .replace("/opt/toolchains/node/", f"{tree}/node-toolchain/"))
+        return tree
+
+    def stand_in(self, path):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text('#!/bin/sh\necho "$0 PYTHONPATH=${PYTHONPATH-unset}"\nfor a in "$@"; do echo "arg:$a"; done\n')
+        path.chmod(0o755)
+
+    def run_sh(self, tree, command, *args):
+        return subprocess.run(["/bin/sh", str(tree / "bin" / command), *args], capture_output=True, text=True,
+                              env={"PATH": "/usr/bin:/bin", "HOME": str(tree), "PYTHONPATH": "/somewhere/else"},
+                              timeout=60)
+
+    def test_the_wrappers_start_the_toolchain_python_and_node_or_say_what_is_missing(self):
+        tree = self.tree()
+        for command, missing in (("engrave", "needs the toolchain python 3.14"),
+                                 ("audio-analyze", "needs the toolchain python 3.14"),
+                                 ("midi-render", "needs the toolchain node")):
+            result = self.run_sh(tree, command, "x")
+            self.assertEqual(result.returncode, 127, command)
+            self.assertIn(missing, result.stderr)
+        self.stand_in(tree / "python-toolchain/bin/python3.14")
+        self.stand_in(tree / "node-toolchain/bin/node")
+        result = self.run_sh(tree, "engrave", "score.musicxml", "--png")
+        self.assertEqual(result.stdout.split("\n")[:5],
+                         [f"{tree}/python-toolchain/bin/python3.14 PYTHONPATH={tree}/python", "arg:-s",
+                          f"arg:{tree}/libexec/engrave.py", "arg:score.musicxml", "arg:--png"])
+        result = self.run_sh(tree, "audio-analyze", "a.wav")
+        self.assertIn(f"arg:{tree}/libexec/audio-analyze.py", result.stdout)
+        result = self.run_sh(tree, "midi-render", "a.mid", "a.mp3")
+        self.assertEqual(result.stdout.split("\n")[1:4],
+                         [f"arg:{tree}/lib/midi-render/midi-render.mjs", "arg:a.mid", "arg:a.mp3"])
+        self.assertTrue(self.run_sh(tree, "music-help").stdout.startswith("# The toolchain music"))
+
+    def test_engrave_lays_out_verovios_text_and_draws_music_font_glyphs_as_outlines(self):
+        """svglib measures each piece of a <text> by the <text>'s font size (Verovio's is 0: the pieces overlapped)
+        and no PDF font has the note of a tempo mark (a character of Verovio's music font): engrave lays the pieces
+        out itself and draws such a glyph from Verovio's own outline of it."""
+        spec = importlib.util.spec_from_file_location("music_engrave_tests", ROOT / "toolchains/music/files/engrave.py")
+        engrave = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(engrave)
+        import xml.etree.ElementTree as ET
+
+        class Glyphs:
+            def font(self, family):
+                return 1000.0, {}
+
+            def advance(self, family, char, size):
+                return 300 * size / 1000
+
+            def path(self, family, char):
+                return ET.fromstring('<path transform="scale(1,-1)" d="M0 0L10 10z"/>')
+
+        svg = ('<svg xmlns="http://www.w3.org/2000/svg" font-family="Times, serif">'
+               '<g class="pgHead"><text font-size="0px">\n <tspan x="1000" y="400" text-anchor="middle">'
+               '<tspan font-size="600px">Etude</tspan></tspan></text></g>'
+               '<g class="tempo"><text x="100" y="200" font-size="0px"><tspan class="text">'
+               '<tspan font-family="Leipzig" font-size="700px">\uECA5</tspan></tspan>'
+               '<tspan class="text"><tspan font-size="400px"> = </tspan></tspan>'
+               '<tspan font-size="400px" font-style="italic">120</tspan></text></g></svg>')
+        out = ET.fromstring(engrave.flattened(svg, Glyphs(), lambda text, font, size: len(text) * size / 2))
+        ns = "{http://www.w3.org/2000/svg}"
+        texts = [(t.text, t.get("x"), t.get("y"), t.get("font-size"), t.get("font-style")) for t in out.iter(ns + "text")]
+        # the title: centred on x=1000 (5 letters of 300 wide: 1500); the tempo: the glyph (210 wide), then " = ", "120"
+        self.assertEqual(texts, [("Etude", "250.0", "400.0", "600px", "normal"),
+                                 (" = ", "310.0", "200.0", "400px", "normal"),
+                                 ("120", "910.0", "200.0", "400px", "italic")])
+        glyph = [g for g in out.iter(ns + "g") if g.get("transform", "").startswith("translate")]
+        self.assertEqual([g.get("transform") for g in glyph], ["translate(100.0, 200.0) scale(0.70000)"])
+        self.assertEqual(glyph[0][0].get("d"), "M0 0L10 10z")
+        self.assertEqual(engrave.flattened('<svg xmlns="http://www.w3.org/2000/svg"/>', Glyphs(), len),
+                         '<svg xmlns="http://www.w3.org/2000/svg" />')

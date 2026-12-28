@@ -20,6 +20,7 @@ them, tests them and publishes `toolchains.json`, signed with the key that signs
 | `qt` | Qt for C++: the Qt SDK (headers, libraries, CMake packages, mkspecs, moc, uic, rcc, qmake ...) | `qt@6.11` | download.qt.io's online repository (`ARCHIVE.sha256`); requires `pyside6`; x86_64 only | as `pyside6`; GCC from the image or the host |
 | `art` | ImageMagick 7.1.2-38, FFmpeg 9.1, VTracer 1.0.0, potracer, CairoSVG 2.9.1; numpy 2.5.5, Pillow 13.0.0, OpenCV 5.1 (headless) for Python 3.14 | - | GitHub releases (ImageMagick, FFmpeg-Builds, VTracer), PyPI (JSON API's SHA-256); requires `python` | glibc 2.29, libgcc_s, libstdc++, libz; at run time libcairo (cairosvg) |
 | `art-blender` | Blender 5.3.1 (Cycles, EEVEE, Workbench, bpy) | - | download.blender.org (its `.sha256`); x86_64 only | glibc 2.28 and 11 libraries (X11, its Xext, Xfixes, Xi, Xrender, xkbcommon, SM, ICE, GL, libstdc++, libgcc_s); EGL and Mesa for EEVEE |
+| `music` | scores (LilyPond 2.26.0, Verovio 6.4.1, music21 10.5.2) to PDF/PNG, MIDI (mido, pretty_midi), MIDI to WAV/FLAC/MP3/Ogg with the GeneralUser GS SoundFont (spessasynth_core), effects (pedalboard 0.9.26, pydub), FFmpeg 9.1, analysis (librosa 1.0.1, numpy, scipy) | - | gitlab.com/lilypond (package API SHA-256), BtbN/FFmpeg-Builds (`checksums.sha256`), PyPI, npm (`dist.integrity`), mrbumpy409/GeneralUser-GS (pinned commit); requires `python` (3.14) and `node`; LilyPond x86_64 only | glibc 2.28, libstdc++, libgcc_s, libz, libatomic |
 
 Not here yet, and why: Ruby and PHP (upstream publishes sources only; the prebuilt, relocatable builds are third
 parties' - jdx/ruby, swoole-cli, FrankenPHP - or would be built here with `cc`), Erlang/OTP and Elixir (the builds
@@ -114,12 +115,37 @@ is fetched at run time; `hosts` and `allow` are empty.
   or remote asset libraries, whatever a preference says) and refuses `--online-mode`. Its Python ignores PYTHONPATH.
   Cycles renders on the CPU; EEVEE and Workbench without a display use EGL with the system's Mesa (llvmpipe) - tried
   with a 160x120 scene: Cycles 2 s, EEVEE 30-40 s. blender.org builds Linux for x86_64 only (ARM: macOS and Windows).
-  Blender links `libXi`, `libXrender` (X11) and, through USD, `libSM`, `libICE`: every agent image installs them, but
-  sandbox-ai's `toolchains.OWN_IMAGE` does not name them yet - until it does, a Podman start (and this CI's Podman
+  Blender links `libXi`, `libXrender` (X11) and, through USD, `libSM`, `libICE`: every agent image installs them, and
+  sandbox-ai's `toolchains.OWN_IMAGE` names them from 0.2.90 on - before it, a Podman start (and this CI's Podman
   smoke test) refuses `art-blender`; under Bubblewrap the host's are checked.
 - **Left out.** Inkscape, GIMP and Krita (their Linux builds are AppImages only: unpacking one runs its own code or
   needs a squashfs reader; their batch work is covered by cairosvg, ImageMagick's librsvg, Pillow and OpenCV), resvg
   (its Linux builds 0.49 and 0.50 need glibc 2.43), autotrace (no maintained relocatable Linux build), Ghostscript.
+
+## Music
+
+`scripts/music_recipe.py --write` writes `toolchains/music/toolchain.json` (the wheels resolved with
+`uv pip compile --python-version 3.14 --only-binary :all:` for both architectures, pinned with PyPI's SHA-256; the
+scripts of `toolchains/music/files/` are its `write` steps). The agent reads `music-help` (the toolchain's
+`README.md`): `engrave` (LilyPond `.ly`; MusicXML, MEI, ABC, Humdrum and MIDI through Verovio to a vector PDF and
+PNG), `midi-render IN.mid OUT.wav|flac|mp3|ogg|opus|m4a` (spessasynth_core under the toolchain `node`, piped into
+FFmpeg), `audio-analyze FILE [--json]` (tempo, beats, onsets, pitch, loudness, spectrum), `ffmpeg`/`ffprobe`, and
+the Python packages on `PYTHONPATH`. Nothing is fetched at run time (`librosa.ex()` would: the README says so).
+
+- **x86_64 only: LilyPond.** Upstream publishes no Linux build for aarch64: there `lilypond` and its converters are a
+  script that says so (exit 127) and `engrave` takes MusicXML through Verovio. A step's `"arches"` keeps it to one
+  architecture.
+- **Guile's compiled files.** sandbox-ai's unpacker gives every file the time it was unpacked, in the archive's
+  order: LilyPond's `.go` files in `lib/` came before their sources in `share/` and Guile compiled them anew (which
+  fails). They are moved to `lilypond/zz-ccache/` (after `share/`) and `etc/relocate/guile.reloc` names that folder.
+- **Left out.** FluidSynth (no Linux build of its own; the distributions' pull in some 40 sound and X11 libraries),
+  SoX (no release since 14.4.2 of 2015; FFmpeg's filters and pedalboard do its work), MuseScore (an AppImage with
+  update checks and online services, unpacked only by running it), PyMuPDF (2.x brings onnxruntime; svglib,
+  reportlab and pypdfium2 make the PDF and PNG). pydub's `audioop` (gone in Python 3.13) is `audioop-lts`, unpacked
+  inside pydub's package (`python/pydub/_audioop_lts`, a `replace` step in `utils.py`): on `PYTHONPATH` its name
+  would be the standard library's, and pydub's own fallback `pyaudioop` is Python 2 code that fails at a fade.
+- **Size.** x86_64: an archive of 245 MiB, 953 MiB unpacked (Python packages 639 MiB, of them llvmlite 171 MiB for
+  librosa's numba; FFmpeg 198 MiB; LilyPond 134 MiB). aarch64: 195 MiB, 786 MiB unpacked (no LilyPond).
 
 ## Versions
 
@@ -181,7 +207,8 @@ days is refused. The manifest keys (`commands`, `env`, `caches`, `hosts`, `allow
 sandbox-ai reads; `needs` is a claim the build checks against every ELF file of the tree (its `NEEDED` libraries
 must be in the tree, glibc's own or named; its `GLIBC_x.y` versions not above the floor), files matching `optional`
 (a JDK's desktop libraries, test data) aside. `needs.glibc` and `needs.libraries` may each be a map by
-architecture (`{"x86_64": "2.17", "aarch64": "2.28"}`): upstream often builds aarch64 on a newer system. `smoke` compiles and runs a hello world;
+architecture (`{"x86_64": "2.17", "aarch64": "2.28"}`): upstream often builds aarch64 on a newer system. A step with
+`"arches": [ARCH, ...]` runs for these architectures only (`music`: LilyPond on x86_64, a stub on aarch64). `smoke` compiles and runs a hello world;
 `smoke_apt` names Debian packages its sandbox gets beyond the agent images' base (a compiler that is the image's,
 not the toolchain's: Qt's GCC).
 

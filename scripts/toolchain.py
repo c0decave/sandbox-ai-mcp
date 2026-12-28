@@ -41,6 +41,9 @@ are data, never a shell:
   {"link": PATH, "to": TARGET}                    a relative symbolic link inside the prefix
   {"move": PATH, "to": PATH}, {"remove": [GLOB, ...]}, {"chmod": PATH, "mode": "755"}
 
+Any step may say "arches": [ARCH, ...] - it runs for these architectures only (the toolchain music: LilyPond publishes
+its Linux build for x86_64 alone; for aarch64 a step writes the command that says so).
+
 In every text of a step "{prefix}" is /opt/toolchains/NAME, "{arch}" the architecture and "{KEY}" a value of
 "vars" (per architecture: {"goarch": {"x86_64": "amd64", "aarch64": "arm64"}}).
 
@@ -405,12 +408,21 @@ def problems_of(recipe: dict, today: datetime.date) -> list[str]:
     if not isinstance(steps, list) or not steps:
         return found + ["build must be a list of steps"]
     fetched, verified, used = {}, set(), set()
+    every_arch = arches
     for index, step in enumerate(steps, 1):
         verbs = [verb for verb in VERBS if isinstance(step, dict) and verb in step]
         if len(verbs) != 1:
             found.append(f"step {index}: exactly one of {', '.join(VERBS)}")
             continue
         verb = verbs[0]
+        arches = every_arch
+        if "arches" in step:  # a step of some architectures only (LilyPond: upstream builds Linux for x86_64 alone)
+            only = step["arches"]
+            if not isinstance(only, list) or not only or len(set(only)) != len(only) or \
+                    not set(only) <= set(every_arch):
+                found.append(f"step {index}: arches must be a list of the recipe's arches ({', '.join(every_arch)})")
+                continue
+            arches = [arch for arch in every_arch if arch in only]
         if verb == "fetch":
             pins = [key for key in ("sha256", "sha512", "listed", "fingerprint", "signed") if key in step]
             if len(pins) != 1:
@@ -479,6 +491,7 @@ def problems_of(recipe: dict, today: datetime.date) -> list[str]:
             if not all(isinstance(step.get(key), str) and step[key] for key in ("replace", "line")) or \
                     not isinstance(step.get("with"), str) or "\n" in step["line"] + step["with"]:
                 found.append(f"step {index}: replace PATH needs \"line\" (how the lines begin) and \"with\" (one line)")
+    arches = every_arch
     packages = recipe.get("smoke_apt", [])
     if not isinstance(packages, list) or not all(isinstance(value, str) and APT_PACKAGE.fullmatch(value)
                                                  for value in packages):
@@ -822,6 +835,8 @@ def run_steps(recipe: dict, arch: str, tree: Path, downloads: Path, opener=None,
         return files[name]
 
     for index, step in enumerate(recipe["build"], 1):
+        if arch not in step.get("arches", [arch]):  # a step of the other architecture only
+            continue
         if "fetch" in step:
             name, url, signed_by = step["fetch"], text(step["url"]), None
             if "/" in name or name.startswith("."):
