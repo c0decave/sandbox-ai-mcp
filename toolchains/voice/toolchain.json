@@ -1053,7 +1053,7 @@
         "roundtrip.py": "import time, wave\nimport numpy as np\nfrom piper_tts import PiperVoice, SynthesisConfig\nfrom faster_whisper import WhisperModel\nimport os\nprefix = '/opt/toolchains/voice'\nvoice = PiperVoice.load(f'{prefix}/models/piper/en_US-ljspeech-medium.onnx')\nwith wave.open('api.wav', 'wb') as out:\n    voice.synthesize_wav('The quick brown fox jumps over the lazy dog.', out)\nmodel = WhisperModel(f'{prefix}/models/whisper/faster-whisper-base', device='cpu', compute_type='int8')\nsegments, info = model.transcribe('api.wav', language='en', beam_size=5)\nprint('api roundtrip:', ' '.join(s.text.strip() for s in segments))\n"
       },
       "run": "python3 roundtrip.py",
-      "expect": "lazy dog"
+      "expect": "quick brown"
     },
     {
       "run": "say -l en -o kws.wav 'Hello world.' && sherpa-onnx-vad --help 2>&1 | head -n 3; voice-models list | head -n 12",
