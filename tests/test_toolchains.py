@@ -47,6 +47,7 @@ smoke = load("toolchain_smoke")
 qt = load("qt_recipe")
 music = load("music_recipe")
 watch = load("toolchain_watch")
+voice = load("voice_recipe")
 
 
 def tar_bytes(members, mode="w:gz"):
@@ -144,6 +145,18 @@ class Recipes(unittest.TestCase):
                     for value in step.values():
                         if isinstance(value, (str, dict)) and not isinstance(value, bool) and "in" not in value:
                             tc.substituted(str(tc.for_arch(value, arch, name)), recipe, arch)
+
+    def test_an_entry_sandbox_ai_would_leave_out_is_a_problem(self):
+        """sandbox-ai takes at most 64 sources an entry and texts of 1000 characters (its catalog left voice out with
+        143 downloads: "sources must be a list ...", and with a description of 1124: "description must be a text")."""
+        recipe = tc.load("voice")
+        self.assertEqual(tc.problems_of(recipe, RECIPES_DAY), [])
+        fetch = next(step for step in recipe["build"] if "fetch" in step)
+        many = [{**fetch, "fetch": f"extra-{index}"} for index in range(tc.ENTRY_SOURCES)]
+        problems = tc.problems_of({**recipe, "build": [*many, *recipe["build"]]}, RECIPES_DAY)
+        self.assertTrue(any("sandbox-ai takes at most 64 sources" in problem for problem in problems), problems)
+        problems = tc.problems_of({**recipe, "description": "x" * 1001}, RECIPES_DAY)
+        self.assertTrue(any("description is longer than sandbox-ai takes" in problem for problem in problems))
 
     def test_a_release_younger_than_14_days_is_refused(self):
         recipe = tc.load("go")

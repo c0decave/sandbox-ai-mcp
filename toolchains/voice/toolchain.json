@@ -1,0 +1,1064 @@
+{
+  "name": "voice",
+  "version": "2026.12.1",
+  "title": "Voice: text to speech, speech to text, voice activity detection - offline, on the CPU",
+  "description": "Speech apps on the CPU, offline. Text to speech: say (Piper 1.9.1: German Thorsten, US English LJSpeech; Kokoro, KittenTTS, sherpa-onnx voices on demand; Chatterbox with the toolchain voice-torch). Speech to text: transcribe (faster-whisper 1.2.1 + Whisper base; whisper.cpp via pywhispercpp 1.5.1; sherpa-onnx 2.0.4: Moonshine, SenseVoice, Parakeet, Canary; Vosk 0.3.45; txt, SRT, VTT, JSON). vad (Silero), diarize, voice-serve (a local OpenAI-compatible speech server), --server, --model PATH and VOICE_MODELS_DIR for your own models, voice-models (list, fetch, import), FFmpeg 9.1; the libraries for the toolchain python 3.14. voice-help says how. x86_64 and aarch64. No telemetry; the network only to fetch a model.",
+  "license": "GPL-3.0-or-later AND LGPL-2.1-or-later AND Apache-2.0 AND MIT AND BSD-3-Clause AND BSD-2-Clause AND MIT-0 AND MPL-2.0 AND PSF-2.0 AND CC0-1.0 AND LicenseRef-Public-Domain",
+  "homepage": "https://github.com/c0decave/sandbox-ai-mcp",
+  "arches": [
+    "x86_64",
+    "aarch64"
+  ],
+  "commands": {
+    "say": "bin/say",
+    "transcribe": "bin/transcribe",
+    "vad": "bin/vad",
+    "diarize": "bin/diarize",
+    "voice-models": "bin/voice-models",
+    "voice-serve": "bin/voice-serve",
+    "voice-help": "bin/voice-help",
+    "piper": "bin/piper",
+    "ffmpeg": "bin/ffmpeg",
+    "ffprobe": "bin/ffprobe",
+    "sherpa-onnx": "bin/sherpa-onnx",
+    "sherpa-onnx-offline": "bin/sherpa-onnx-offline",
+    "sherpa-onnx-offline-tts": "bin/sherpa-onnx-offline-tts",
+    "sherpa-onnx-vad": "bin/sherpa-onnx-vad",
+    "sherpa-onnx-vad-with-offline-asr": "bin/sherpa-onnx-vad-with-offline-asr",
+    "sherpa-onnx-offline-speaker-diarization": "bin/sherpa-onnx-offline-speaker-diarization",
+    "sherpa-onnx-keyword-spotter": "bin/sherpa-onnx-keyword-spotter",
+    "sherpa-onnx-offline-language-identification": "bin/sherpa-onnx-offline-language-identification",
+    "sherpa-onnx-offline-punctuation": "bin/sherpa-onnx-offline-punctuation",
+    "sherpa-onnx-offline-audio-tagging": "bin/sherpa-onnx-offline-audio-tagging",
+    "sherpa-onnx-offline-denoiser": "bin/sherpa-onnx-offline-denoiser",
+    "sherpa-onnx-offline-websocket-server": "bin/sherpa-onnx-offline-websocket-server",
+    "sherpa-onnx-online-websocket-server": "bin/sherpa-onnx-online-websocket-server",
+    "sherpa-onnx-version": "bin/sherpa-onnx-version"
+  },
+  "env": {
+    "PYTHONPATH": "{prefix}/python",
+    "HF_HUB_DISABLE_TELEMETRY": "1"
+  },
+  "caches": {
+    "VOICE_MODELS": ".cache/voice-models"
+  },
+  "hosts": [
+    "huggingface.co",
+    "*.hf.co",
+    "github.com",
+    "release-assets.githubusercontent.com",
+    "alphacephei.com"
+  ],
+  "allow": [],
+  "needs": {
+    "glibc": "2.28",
+    "libraries": [
+      "libstdc++.so.6",
+      "libgcc_s.so.1",
+      "libz.so.1",
+      "libatomic.so.1"
+    ]
+  },
+  "requires": [
+    "python"
+  ],
+  "optional": [],
+  "build": [
+    {
+      "fetch": "ffmpeg.tar.xz",
+      "url": {
+        "x86_64": "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45/ffmpeg-n9.1-7-gb19b76de55-linux64-gpl-shared-9.1.tar.xz",
+        "aarch64": "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45/ffmpeg-n9.1-7-gb19b76de55-linuxarm64-gpl-shared-9.1.tar.xz"
+      },
+      "sha256": {
+        "x86_64": "85073619134aceab23f39b27e60fc7fed27a59e15b40ad12555b172bf4b595a5",
+        "aarch64": "f7eafbd3f87f37ebf07e4185c1e69132476eb9f9640d36873f999307ad0be32a"
+      },
+      "released": "2026-11-30"
+    },
+    {
+      "unpack": "ffmpeg.tar.xz",
+      "to": "ffmpeg",
+      "strip": 1,
+      "only": [
+        "bin/ffmpeg",
+        "bin/ffprobe",
+        "lib",
+        "LICENSE.txt"
+      ]
+    },
+    {
+      "remove": [
+        "ffmpeg/lib/pkgconfig"
+      ]
+    },
+    {
+      "chmod": "ffmpeg/bin/ffmpeg",
+      "mode": "755"
+    },
+    {
+      "chmod": "ffmpeg/bin/ffprobe",
+      "mode": "755"
+    },
+    {
+      "link": "bin/ffmpeg",
+      "to": "../ffmpeg/bin/ffmpeg"
+    },
+    {
+      "link": "bin/ffprobe",
+      "to": "../ffmpeg/bin/ffprobe"
+    },
+    {
+      "fetch": "de_DE-thorsten-medium.onnx",
+      "url": "https://huggingface.co/rhasspy/piper-voices/resolve/cf910fb59f1d79ab3b625a63993a108751c6c25d/de/de_DE/thorsten/medium/de_DE-thorsten-medium.onnx",
+      "sha256": "fd270eb3d1ebf91d763f8a0f949b1b1bebdfefaea18c3aaf8577dd34536e064f",
+      "released": "2026-11-09"
+    },
+    {
+      "copy": "de_DE-thorsten-medium.onnx",
+      "to": "models/piper/de_DE-thorsten-medium.onnx",
+      "mode": "644"
+    },
+    {
+      "fetch": "de_DE-thorsten-medium.onnx.json",
+      "url": "https://huggingface.co/rhasspy/piper-voices/resolve/0ca208afc2a2ee102b1e961e72e0a7e4907be3d0/de/de_DE/thorsten/medium/de_DE-thorsten-medium.onnx.json",
+      "sha256": "e5bb7410dcbbcc0be6f4544f6bc66612b315ab5cb3099ec44bb46d860bc7cca9",
+      "released": "2026-11-17"
+    },
+    {
+      "copy": "de_DE-thorsten-medium.onnx.json",
+      "to": "models/piper/de_DE-thorsten-medium.onnx.json",
+      "mode": "644"
+    },
+    {
+      "fetch": "de_DE-thorsten-medium.MODEL_CARD",
+      "url": "https://huggingface.co/rhasspy/piper-voices/resolve/cf910fb59f1d79ab3b625a63993a108751c6c25d/de/de_DE/thorsten/medium/MODEL_CARD",
+      "sha256": "c638118fb06eb07d59e60270097c250cf2de81a037320a8a6306fec652ad13b0",
+      "released": "2026-11-09"
+    },
+    {
+      "copy": "de_DE-thorsten-medium.MODEL_CARD",
+      "to": "models/piper/de_DE-thorsten-medium.MODEL_CARD",
+      "mode": "644"
+    },
+    {
+      "fetch": "en_US-ljspeech-medium.onnx",
+      "url": "https://huggingface.co/rhasspy/piper-voices/resolve/bae641dcb5a608cff81ccaf7ff018baaca1a33e1/en/en_US/ljspeech/medium/en_US-ljspeech-medium.onnx",
+      "sha256": "6f52a751e2349abe7a76735eb09dc1875298c77ea2342ffd2fef79ff81b87f22",
+      "released": "2024-03-12"
+    },
+    {
+      "copy": "en_US-ljspeech-medium.onnx",
+      "to": "models/piper/en_US-ljspeech-medium.onnx",
+      "mode": "644"
+    },
+    {
+      "fetch": "en_US-ljspeech-medium.onnx.json",
+      "url": "https://huggingface.co/rhasspy/piper-voices/resolve/bae641dcb5a608cff81ccaf7ff018baaca1a33e1/en/en_US/ljspeech/medium/en_US-ljspeech-medium.onnx.json",
+      "sha256": "141d612cc0a95ed7efc1ca936b845c2364967f2e9217c5dbfcf69fc4d6c65860",
+      "released": "2024-03-12"
+    },
+    {
+      "copy": "en_US-ljspeech-medium.onnx.json",
+      "to": "models/piper/en_US-ljspeech-medium.onnx.json",
+      "mode": "644"
+    },
+    {
+      "fetch": "en_US-ljspeech-medium.MODEL_CARD",
+      "url": "https://huggingface.co/rhasspy/piper-voices/resolve/bae641dcb5a608cff81ccaf7ff018baaca1a33e1/en/en_US/ljspeech/medium/MODEL_CARD",
+      "sha256": "fbee1529c89d36b3fe76d7e9f3f832dce17f44900a52d76a9bda735654766b4d",
+      "released": "2024-03-12"
+    },
+    {
+      "copy": "en_US-ljspeech-medium.MODEL_CARD",
+      "to": "models/piper/en_US-ljspeech-medium.MODEL_CARD",
+      "mode": "644"
+    },
+    {
+      "fetch": "whisper-base-model.bin",
+      "url": "https://huggingface.co/Systran/faster-whisper-base/resolve/5ff83050b029cf4730c8c89ce0c835b2ea15c6f9/model.bin",
+      "sha256": "d01c3014881c9c6f3133c182f3d2887eb6ca1c789a7538c5c007196857a0a6a9",
+      "released": "2023-03-23"
+    },
+    {
+      "copy": "whisper-base-model.bin",
+      "to": "models/whisper/faster-whisper-base/model.bin",
+      "mode": "644"
+    },
+    {
+      "fetch": "whisper-base-config.json",
+      "url": "https://huggingface.co/Systran/faster-whisper-base/resolve/a80717a3a48b1b28aa687bca146cb7301feae1b1/config.json",
+      "sha256": "56a6d8110d311f19c8f0471e562832c7527f146b567275bfca59fcf7c184da9a",
+      "released": "2023-03-30"
+    },
+    {
+      "copy": "whisper-base-config.json",
+      "to": "models/whisper/faster-whisper-base/config.json",
+      "mode": "644"
+    },
+    {
+      "fetch": "whisper-base-tokenizer.json",
+      "url": "https://huggingface.co/Systran/faster-whisper-base/resolve/5ff83050b029cf4730c8c89ce0c835b2ea15c6f9/tokenizer.json",
+      "sha256": "fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab",
+      "released": "2023-03-23"
+    },
+    {
+      "copy": "whisper-base-tokenizer.json",
+      "to": "models/whisper/faster-whisper-base/tokenizer.json",
+      "mode": "644"
+    },
+    {
+      "fetch": "whisper-base-vocabulary.txt",
+      "url": "https://huggingface.co/Systran/faster-whisper-base/resolve/5ff83050b029cf4730c8c89ce0c835b2ea15c6f9/vocabulary.txt",
+      "sha256": "34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913",
+      "released": "2023-03-23"
+    },
+    {
+      "copy": "whisper-base-vocabulary.txt",
+      "to": "models/whisper/faster-whisper-base/vocabulary.txt",
+      "mode": "644"
+    },
+    {
+      "fetch": "whisper-base-README.md",
+      "url": "https://huggingface.co/Systran/faster-whisper-base/resolve/ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66/README.md",
+      "sha256": "b922acef3616e27b1d416260b63ba7114c732f0315012006781af2da69cd1ebf",
+      "released": "2023-11-23"
+    },
+    {
+      "copy": "whisper-base-README.md",
+      "to": "models/whisper/faster-whisper-base/README.md",
+      "mode": "644"
+    },
+    {
+      "fetch": "ggml-base-q5_1.bin",
+      "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/f281eb45af861ab5e5297d23694b7d46e090c02c/ggml-base-q5_1.bin",
+      "sha256": "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898",
+      "released": "2023-09-06"
+    },
+    {
+      "copy": "ggml-base-q5_1.bin",
+      "to": "models/whisper-cpp/ggml-base-q5_1.bin",
+      "mode": "644"
+    },
+    {
+      "fetch": "silero_vad.onnx",
+      "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx",
+      "sha256": "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6",
+      "released": "2025-07-11"
+    },
+    {
+      "copy": "silero_vad.onnx",
+      "to": "models/vad/silero_vad.onnx",
+      "mode": "644"
+    },
+    {
+      "fetch": "sherpa-onnx-LICENSE",
+      "url": "https://raw.githubusercontent.com/k2-fsa/sherpa-onnx/v2.0.4/LICENSE",
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    },
+    {
+      "copy": "sherpa-onnx-LICENSE",
+      "to": "licenses/sherpa-onnx/LICENSE",
+      "mode": "644"
+    },
+    {
+      "fetch": "silero-vad-LICENSE",
+      "url": "https://raw.githubusercontent.com/snakers4/silero-vad/v5.1.2/LICENSE",
+      "sha256": "2e63e9a38b6e8fc0c7bc37ce174caca1862870856c6daf5697cfb785e925520b"
+    },
+    {
+      "copy": "silero-vad-LICENSE",
+      "to": "licenses/silero-vad/LICENSE",
+      "mode": "644"
+    },
+    {
+      "fetch": "whisper-LICENSE",
+      "url": "https://raw.githubusercontent.com/openai/whisper/v20240930/LICENSE",
+      "sha256": "b5d65a59060e68c4ff940e1eddfa6f94b2d68fdf58ed7f4dd57721c997e35e9d"
+    },
+    {
+      "copy": "whisper-LICENSE",
+      "to": "licenses/whisper/LICENSE",
+      "mode": "644"
+    },
+    {
+      "fetch": "faster-whisper-LICENSE",
+      "url": "https://raw.githubusercontent.com/SYSTRAN/faster-whisper/v1.2.1/LICENSE",
+      "sha256": "af6798135e729f8aa6c853936d037dfdea449734d26b8ea6a89805fca758c0d5"
+    },
+    {
+      "copy": "faster-whisper-LICENSE",
+      "to": "licenses/faster-whisper/LICENSE",
+      "mode": "644"
+    },
+    {
+      "fetch": "anyio.whl",
+      "url": "https://files.pythonhosted.org/packages/a9/16/7757fb84c819accc7d7e9af5291b261e4abb8627ee040f99e7d35ef2457a/anyio-4.16.0-py3-none-any.whl",
+      "sha256": "c66ae634e0b8228396b801741beb3294326d4b6102f7bba4041c0dfb58c29026",
+      "released": "2026-11-01"
+    },
+    {
+      "unpack": "anyio.whl",
+      "to": "python"
+    },
+    {
+      "fetch": "av.whl",
+      "url": {
+        "x86_64": "https://files.pythonhosted.org/packages/3c/9f/a189b28e331bbe2e97a6151258ef7dfeecf1e41ef409f336303dbed01c5c/av-18.1.1-cp311-abi3-manylinux_2_28_x86_64.whl",
+        "aarch64": "https://files.pythonhosted.org/packages/fd/1b/3dcc1588170bde80bb976b03daf40b2fb90e551de01818d0f8b19984ca1b/av-18.1.1-cp311-abi3-manylinux_2_28_aarch64.whl"
+      },
+      "sha256": {
+        "x86_64": "99c8f12ad952f86376b80e3d3dbb792d76036018d3e25233c34d5f225faf55e1",
+        "aarch64": "86564224ad0029241181db8721093b8858d914ac0218cbe61c5575a172c4d80b"
+      },
+      "released": "2026-11-21"
+    },
+    {
+      "unpack": "av.whl",
+      "to": "python"
+    },
+    {
+      "fetch": "certifi.whl",
+      "url": "https://files.pythonhosted.org/packages/6d/39/5eec3296860b94ac20bb8ed807725b88f6adfab3f343df592afd975f5f86/certifi-2026.11.20-py3-none-any.whl",
+      "sha256": "7422df25243767b9877031a2248cb14d09ddac9beee846f4cef3d5c9191d488f",
+      "released": "2026-11-20"
+    },
+    {
+      "unpack": "certifi.whl",
+      "to": "python"
+    },
+    {
+      "fetch": "cffi.whl",
+      "url": {
+        "x86_64": "https://files.pythonhosted.org/packages/e9/02/4e7d553a7ac4b4238b38b3c1b80d486e9d4436f8d2acbf87a0997fe3f402/cffi-2.1.1-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+        "aarch64": "https://files.pythonhosted.org/packages/67/b8/b42132ca113dc567d37684437b46ca1dafc885902b02a110a02d5b511857/cffi-2.1.1-cp314-cp314-manylinux2014_aarch64.manylinux_2_17_aarch64.whl"
+      },
+      "sha256": {
+        "x86_64": "b0431303acaea1089ad4b3e9ce4e6518193def1118d4073ca848635ee4ea2e96",
+        "aarch64": "58acb8ab8e295e6c5ea12f888cbb13cf21511ef2a3303a23f4325c29d17fe5c1"
+      },
+      "released": "2026-08-03"
+    },
+    {
+      "unpack": "cffi.whl",
+      "to": "python"
+    },
+    {
+      "fetch": "charset_normalizer.whl",
+      "url": {
+        "x86_64": "https://files.pythonhosted.org/packages/5f/02/b01868added37f27a6b0fd29e7fa19d0ae52b3fdbfc6fde6b9c98ef377ec/charset_normalizer-3.5.3-cp37-abi3-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl",
+        "aarch64": "https://files.pythonhosted.org/packages/9b/9c/a8dddbe4ca722fac44bcbb17c08670bd9f1e9d26a481f7129aa2215eff80/charset_normalizer-3.5.3-cp37-abi3-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl"
+      },
+      "sha256": {
+        "x86_64": "26c6ad87bb79628954b52f8f7b9e18ab5cd9667546712ded9689fb7677e630d6",
+        "aarch64": "d4e7ecaa25f0dae672ac783c2e5aa9054a62e011749d64ff47b887af360a3e82"
+      },
+      "released": "2026-11-23"
+    },
+    {
+      "unpack": "charset_normalizer.whl",
+      "to": "python"
+    },
+    {
+      "fetch": "click.whl",
+      "url": "https://files.pythonhosted.org/packages/31/7d/164b7ffc8624fe9efb4221bf9af485d5c1e41b9ae118045d2b6dc5457d8b/click-8.5.1-py3-none-any.whl",
+      "sha256": "8bb5376d2006950386f8c6427613334a2acadc5f559cb80e638d00b4df957e37",
+      "released": "2026-11-06"
+    },
+    {
+      "unpack": "click.whl",
+      "to": "python"
+    },
+    {
+      "fetch": "ctranslate2.whl",
+      "url": {
+        "x86_64": "https://files.pythonhosted.org/packages/1f/2b/c5e252c9c37196f6ea350f7b7e7531c38d1e0f65b8af0926bc8ba6b38cc3/ctranslate2-4.9.3-cp314-cp314-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+        "aarch64": "https://files.pythonhosted.org/packages/df/71/6404af57676494e5458392cb981fcdbc63698a1f22a79445425f08b51ce0/ctranslate2-4.9.3-cp314-cp314-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl"
+      },
+      "sha256": {
+        "x86_64": "805a9255944e0228d1efc76a2bc83b38ab60518ea85ec388732a5341e0bf75a7",
+        "aarch64": "ec9217bf9c5e429637baffc15a57e672ced511651d93bdf0b2fab4a712ce3350"
+      },
+      "released": "2026-12-12"
+    },
+    {
+      "unpack": "ctranslate2.whl",
+      "to": "python"
+    },
+    {
+      "fetch": "faster_whisper.whl",
+      "url": "https://files.pythonhosted.org/packages/05/99/49ee85903dee060d9f08297b4a342e5e0bcfca2f027a07b4ee0a38ab13f9/faster_whisper-1.2.1-py3-none-any.whl",
+      "sha256": "79a66ad50688c0b794dd501dc340a736992a6342f7f95e5811be60b5224a26a7",
+      "released": "2025-10-31"
+    },
+    {
+      "unpack": "faster_whisper.whl",
+      "to": "python"
+    },
+    {
+      "fetch": "filelock.whl",
+      "url": "https://files.pythonhosted.org/packages/f5/f4/a6fdaf33401c9dd6de542823fa4855d0d8ec4379c4da841974cbe5264061/filelock-4.5.3-py3-none-any.whl",
+      "sha256": "06886998a31a109eba424856c325ba935bc3a3d4c78e902b64a0179780f33ea9",
+      "released": "2026-12-13"
+    },
+    {
+      "unpack": "filelock.whl",
+      "to": "python"
+    },
+    {
+      "fetch": "flatbuffers.whl",
+      "url": "https://files.pythonhosted.org/packages/e6/7f/bcc7654037a71c703a330be75a85a76b0b548c8d0edbfe092a662d268724/flatbuffers-26.12.11-py3-none-any.whl",
+      "sha256": "d66fbef33012bcb895eed8254f91ced8c3d5ef4ed6019ae3fe96195edd53e6b3",
+      "released": "2026-12-12"
+    },
+    {
+      "unpack": "flatbuffers.whl",
+      "to": "python"
+    },
+    {
+      "fetch": "fsspec.whl",
+      "url": "https://files.pythonhosted.org/packages/6c/c0/a98505f18594f1bce828bb159cec0fcf9860562f1a2c85913409fc8f3d9e/fsspec-2026.9.0-py3-none-any.whl",
+      "sha256": "8dd6e646e99ea382bd85f97a45e6b526a442d79423a7dc673f1e2756d05fcb5f",
+      "released": "2026-09-18"
+    },
+    {
+      "unpack": "fsspec.whl",
+      "to": "python"
+    },
+    {
+      "fetch": "h11.whl",
+      "url": "https://files.pythonhosted.org/packages/04/4b/29cac41a4d98d144bf5f6d33995617b185d14b22401f75ca86f384e87ff1/h11-0.16.0-py3-none-any.whl",
+      "sha256": "63cf8bbe7522de3bf65932fda1d9c2772064ffb3dae62d55932da54b31cb6c86",
+      "released": "2025-04-24"
+    },
+    {
+      "unpack": "h11.whl",
+      "to": "python"
+    },
+    {
+      "fetch": "httpcore2.whl",
+      "url": "https://files.pythonhosted.org/packages/3a/99/f09b0debe5548a1c72bda118309d664b281d463670d7afc54094e21784ab/httpcore2-2.18.1-py3-none-any.whl",
+      "sha256": "7efa2a2bb6ee1c499859276252e65083b7ac434f9781a96c9a6d7178b9eec252",
+      "released": "2026-12-07"
+    },
+    {
+      "unpack": "httpcore2.whl",
+      "to": "python"
+    },
+    {
+      "fetch": "httpx2.whl",
+      "url": "https://files.pythonhosted.org/packages/ec/bc/be583006efe6a5bd50d64d3bbbea90d2bd42a5541868eda4d13359e17d18/httpx2-2.18.1-py3-none-any.whl",
+      "sha256": "72412b3d2491b60287ed0d261b197e3b1b884212a2054925cc486a8f3d878372",
+      "released": "2026-12-07"
+    },
+    {
+      "unpack": "httpx2.whl",
+      "to": "python"
+    },
+    {
+      "fetch": "huggingface_hub.whl",
+      "url": "https://files.pythonhosted.org/packages/e7/1d/f38f1969e053cca5392d8dd6582f945df1d8a11ea32e9364a337c0c859aa/huggingface_hub-2.7.0-py3-none-any.whl",
+      "sha256": "25ba03433b07d6283d9e2e44dec70dc81995018c2800d72653dcb2ec2a2f8ad6",
+      "released": "2026-12-10"
+    },
+    {
+      "unpack": "huggingface_hub.whl",
+      "to": "python"
+    },
+    {
+      "fetch": "idna.whl",
+      "url": "https://files.pythonhosted.org/packages/30/a7/caf58945e4b58d65a2e1600a58874c054186ed409c4ea39de423a0862dcb/idna-3.22-py3-none-any.whl",
+      "sha256": "31a31af1332d71003834bba75d6ace36b5c68932a27e803d745d3fb0e78988e4",
+      "released": "2026-12-10"
+    },
+    {
+      "unpack": "idna.whl",
+      "to": "python"
+    },
+    {
+      "fetch": "numpy.whl",
+      "url": {
+        "x86_64": "https://files.pythonhosted.org/packages/a4/1f/fcdce1061fba2bfb2e9bfda01fbd8132d5f7522a4f7c8e2b2f629d54ee38/numpy-2.5.5-cp314-cp314-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+        "aarch64": "https://files.pythonhosted.org/packages/26/5b/5cd4b88a64bb57ca6d3bd6a9e057db445544a2179a2ebf985660e0454648/numpy-2.5.5-cp314-cp314-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl"
+      },
+      "sha256": {
+        "x86_64": "c48960d420e90cf305cb1fde0d4e6082cc90512cda87a9acf0b6e04e91cf4abe",
+        "aarch64": "cc6eb7502facce90349b4097a26821af224aaa0ab36e78304711cdb544352882"
+      },
+      "released": "2026-11-15"
+    },
+    {
+      "unpack": "numpy.whl",
+      "to": "python"
+    },
+    {
+      "fetch": "onnxruntime.whl",
+      "url": {
+        "x86_64": "https://files.pythonhosted.org/packages/94/b5/cd55e7f1dfcf2e5fbf3a6915a8c6b4cf81df091e81de2db40e58357ffba4/onnxruntime-1.32.0-cp314-cp314-manylinux_2_28_x86_64.whl",
+        "aarch64": "https://files.pythonhosted.org/packages/04/69/325c7e39e7000eadbbbfe39c07b42a3d2958a095cd46eeeb44cc235b2ed9/onnxruntime-1.32.0-cp314-cp314-manylinux_2_28_aarch64.whl"
+      },
+      "sha256": {
+        "x86_64": "48b878f9551d465aa79ee94ecaf49a1f6b5d27f2975efa775ded374db14d0af1",
+        "aarch64": "4135431395c1f37de0811f452c20a8b774f51812fda6c49611ed9899bbdbeeb4"
+      },
+      "released": "2026-11-13"
+    },
+    {
+      "unpack": "onnxruntime.whl",
+      "to": "python"
+    },
+    {
+      "fetch": "packaging.whl",
+      "url": "https://files.pythonhosted.org/packages/ba/7b/5504f91c9c2733f693d7759e50ede5d27119d4da7e5836c46d3b5ff81d56/packaging-26.4-py3-none-any.whl",
+      "sha256": "81383611a09c1bc0b08b76e0fd5829d7c6824c65b27a6aee339da133f4233ea2",
+      "released": "2026-11-23"
+    },
+    {
+      "unpack": "packaging.whl",
+      "to": "python"
+    },
+    {
+      "fetch": "pathvalidate.whl",
+      "url": "https://files.pythonhosted.org/packages/9a/70/875f4a23bfc4731703a5835487d0d2fb999031bd415e7d17c0ae615c18b7/pathvalidate-3.3.1-py3-none-any.whl",
+      "sha256": "5263baab691f8e1af96092fa5137ee17df5bdfbd6cff1fcac4d6ef4bc2e1735f",
+      "released": "2025-06-15"
+    },
+    {
+      "unpack": "pathvalidate.whl",
+      "to": "python"
+    },
+    {
+      "fetch": "piper_tts.whl",
+      "url": {
+        "x86_64": "https://files.pythonhosted.org/packages/74/65/75adb1e3e82976aa38850c8db31bca2752f112b8536f5bafd43a39070648/piper_tts-1.9.1-cp39-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.manylinux_2_28_x86_64.whl",
+        "aarch64": "https://files.pythonhosted.org/packages/c8/cd/4492008f7db46a089a018d891cf32e0b6d429edec4bb7583f27950327ada/piper_tts-1.9.1-cp39-abi3-manylinux_2_17_aarch64.manylinux2014_aarch64.manylinux_2_28_aarch64.whl"
+      },
+      "sha256": {
+        "x86_64": "caf5a2daf52232266ba32e3f6084bec162ad1a56d81e72f5bae27bdee1ef5b63",
+        "aarch64": "3e836518b8d8d2567d639399b974a99f97c9d0e990c3ca79470c837e21201224"
+      },
+      "released": "2026-12-11"
+    },
+    {
+      "unpack": "piper_tts.whl",
+      "to": "python"
+    },
+    {
+      "fetch": "platformdirs.whl",
+      "url": "https://files.pythonhosted.org/packages/30/d1/e53f93d1c9aa896c5ac3519fe96f159a04b7f2c141ffe44c5791014ea0ac/platformdirs-4.14.10-py3-none-any.whl",
+      "sha256": "07e98f10d92bf06a67da3ed7c0ddaf972b44d2325294e42e63bf7ac56eb98207",
+      "released": "2026-12-09"
+    },
+    {
+      "unpack": "platformdirs.whl",
+      "to": "python"
+    },
+    {
+      "fetch": "protobuf.whl",
+      "url": {
+        "x86_64": "https://files.pythonhosted.org/packages/ab/dd/0bc7e56284e996545738a7b59fd96c41ace162f6f542aa6a9ddf6e55f670/protobuf-7.37.0-cp310-abi3-manylinux2014_x86_64.whl",
+        "aarch64": "https://files.pythonhosted.org/packages/0b/5b/655cc1903e7a29fa381fe8a55e759ca4efb7d533bd2b49f1b73ccd96ab99/protobuf-7.37.0-cp310-abi3-manylinux2014_aarch64.whl"
+      },
+      "sha256": {
+        "x86_64": "b711b8fea9ed92527a2239b1fc22b6f70a05ef1d58ff602d4698e35f10b271c7",
+        "aarch64": "368db08a4a6eacc7e49aef867bda17fb7c41cf1e96acab55dd199647717a5a9c"
+      },
+      "released": "2026-12-09"
+    },
+    {
+      "unpack": "protobuf.whl",
+      "to": "python"
+    },
+    {
+      "fetch": "pycparser.whl",
+      "url": "https://files.pythonhosted.org/packages/b6/ae/315bbeee126a769cbde43cf4908acb4b40408d8bf8bbf334dd7368d8dadf/pycparser-3.12-py3-none-any.whl",
+      "sha256": "a076f3f489b39b43ed13563a1dafe42447445bec2e294154ec5c57fcdda4c85e",
+      "released": "2026-10-22"
+    },
+    {
+      "unpack": "pycparser.whl",
+      "to": "python"
+    },
+    {
+      "fetch": "pywhispercpp.whl",
+      "url": {
+        "x86_64": "https://files.pythonhosted.org/packages/c8/7f/bee4244647d2cb4ac9cd5a0ff678e5f835b46e3282602421043a869ee828/pywhispercpp-1.5.1-cp314-cp314-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+        "aarch64": "https://files.pythonhosted.org/packages/79/1c/a4a3b2a19610c0b66d495b786105e1876968f3e6b7183375b7f910aee353/pywhispercpp-1.5.1-cp314-cp314-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl"
+      },
+      "sha256": {
+        "x86_64": "fb9d0ba10ddb7414ec0ce6f8c56d8cb3c0b156e6e68e771418a363af6891b321",
+        "aarch64": "39813f1cd3b310c32bc98930f0547c8b2d63d17c8dabd21ec19c4ab23d2c7059"
+      },
+      "released": "2026-08-22"
+    },
+    {
+      "unpack": "pywhispercpp.whl",
+      "to": "python"
+    },
+    {
+      "fetch": "pyyaml.whl",
+      "url": {
+        "x86_64": "https://files.pythonhosted.org/packages/ef/1b/54ce11b40c8fa1883f14eef46525c3c329509dcc268164074fbe60add8ed/pyyaml-6.0.4-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+        "aarch64": "https://files.pythonhosted.org/packages/7f/a1/88baf9d84981ea723fc1dd5cb534548caebff3071939f899509ab7c62d2f/pyyaml-6.0.4-cp314-cp314-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl"
+      },
+      "sha256": {
+        "x86_64": "c604dc2613c417130479cdd6e55c2faa691b6365aa82b3dafddfcecc2eaf1ac7",
+        "aarch64": "ed9b957abb12f6ffcd92d5db32fa3ffd4e4a8423d80ddd51b4efa63b42f6a76b"
+      },
+      "released": "2026-11-20"
+    },
+    {
+      "unpack": "pyyaml.whl",
+      "to": "python"
+    },
+    {
+      "fetch": "requests.whl",
+      "url": "https://files.pythonhosted.org/packages/a0/f4/c67b0b3f1b9245e8d266f0f112c500d50e5b4e83cb6f3b71b6528104182a/requests-2.34.2-py3-none-any.whl",
+      "sha256": "2a0d60c172f83ac6ab31e4554906c0f3b3588d37b5cb939b1c061f4907e278e0",
+      "released": "2026-05-14"
+    },
+    {
+      "unpack": "requests.whl",
+      "to": "python"
+    },
+    {
+      "fetch": "sherpa_onnx.whl",
+      "url": {
+        "x86_64": "https://files.pythonhosted.org/packages/d1/44/58b27ae47779c51bc4a4b530f8cfa4971dced655ebd5457fb15d9ec00df7/sherpa_onnx-2.0.4-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+        "aarch64": "https://files.pythonhosted.org/packages/3b/17/1c59e757a2362b853b1fd1e320b46d164e0ba636feb59476b08c561d7993/sherpa_onnx-2.0.4-cp314-cp314-manylinux2014_aarch64.manylinux_2_17_aarch64.whl"
+      },
+      "sha256": {
+        "x86_64": "2995513aec4686ff2f47b50550a08455120543bf7093abdf69c0dc2aa13da901",
+        "aarch64": "4b624339ed3d98a72b76625d4dfde0743b191812e581227bbafb3301e6afad2a"
+      },
+      "released": "2026-12-09"
+    },
+    {
+      "unpack": "sherpa_onnx.whl",
+      "to": "python"
+    },
+    {
+      "fetch": "sherpa_onnx_core.whl",
+      "url": {
+        "x86_64": "https://files.pythonhosted.org/packages/eb/49/72fc824414b42d3f0729f9b6ed7f43c1c506b085b0f927f6217ebcbe6c02/sherpa_onnx_core-2.0.4-py3-none-manylinux2014_x86_64.whl",
+        "aarch64": "https://files.pythonhosted.org/packages/5a/70/2f2e7e829a55e445dd63ab1833e4fdb7853f22eb35d165dff7175356ffec/sherpa_onnx_core-2.0.4-py3-none-manylinux2014_aarch64.whl"
+      },
+      "sha256": {
+        "x86_64": "085a997fd0d12f1b0dcc98c72dfeed8127be31d88399fb28122c524cb4585698",
+        "aarch64": "a3660eb06de68740740877fc9362ef871f2ea37f9bc4b9daf1b6309f5ede54a0"
+      },
+      "released": "2026-12-09"
+    },
+    {
+      "unpack": "sherpa_onnx_core.whl",
+      "to": "python"
+    },
+    {
+      "fetch": "soundfile.whl",
+      "url": {
+        "x86_64": "https://files.pythonhosted.org/packages/7b/a2/70fd4432b924684c372df8b0a45708c36c057ef3596c9eb53e0a806b980b/soundfile-0.14.0-py2.py3-none-manylinux_2_28_x86_64.whl",
+        "aarch64": "https://files.pythonhosted.org/packages/4a/f8/fc39fad6f879633461d27394cd1ddaf1f769ffa0597dca35872f51b16461/soundfile-0.14.0-py2.py3-none-manylinux_2_28_aarch64.whl"
+      },
+      "sha256": {
+        "x86_64": "1e38bac1853412871318e82a1ba69a8be677619b56025bbfcccdb41b6cafe82d",
+        "aarch64": "e85724a90bc99a6e8062c0b4ddf725f53b2a3b70afd4da875e9d2cfc4e92f377"
+      },
+      "released": "2026-06-06"
+    },
+    {
+      "unpack": "soundfile.whl",
+      "to": "python"
+    },
+    {
+      "fetch": "tokenizers.whl",
+      "url": {
+        "x86_64": "https://files.pythonhosted.org/packages/3a/40/6706b82693715581457c6d5423eaa7faae576bb0526c5738a57085eb4449/tokenizers-0.23.3-cp310-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+        "aarch64": "https://files.pythonhosted.org/packages/15/fc/ae987741829b1cd547668c4c94be732ae3eefd1d74344e64c3d2ca714acd/tokenizers-0.23.3-cp310-abi3-manylinux_2_17_aarch64.manylinux2014_aarch64.whl"
+      },
+      "sha256": {
+        "x86_64": "376851d22bcf9d650a5c3090bb83e6cf9e895fbf0595369fa4cd43c1f69b5f87",
+        "aarch64": "ec82e80e65a862275b97c3d90b7a523df8d9519ee48aeb4e9625b2cc909274e0"
+      },
+      "released": "2026-10-09"
+    },
+    {
+      "unpack": "tokenizers.whl",
+      "to": "python"
+    },
+    {
+      "fetch": "tqdm.whl",
+      "url": "https://files.pythonhosted.org/packages/a7/03/921a3d3c75785aca9ebfbfcabfbc3a1be12e2ab5265deb026d55a5a3f83e/tqdm-4.70.1-py3-none-any.whl",
+      "sha256": "c293e525e6fef9c20e8728fd4612df02a0aa31bb5fe91ecd93e123b1b7bffa73",
+      "released": "2026-09-11"
+    },
+    {
+      "unpack": "tqdm.whl",
+      "to": "python"
+    },
+    {
+      "fetch": "truststore.whl",
+      "url": "https://files.pythonhosted.org/packages/51/e9/3a7820be2bb0fe53b6bc9c3be26d3d1158004e4c3ab953aa6840b955b1e9/truststore-0.10.5-py3-none-any.whl",
+      "sha256": "9aaaedaefaf06d8b206278cf8b5012bc897f485a874503501e12d776df78951c",
+      "released": "2026-10-12"
+    },
+    {
+      "unpack": "truststore.whl",
+      "to": "python"
+    },
+    {
+      "fetch": "typing_extensions.whl",
+      "url": "https://files.pythonhosted.org/packages/49/d3/b8441a820a491ddfc024b0b0cf0393375b75ea13866d9c66727e54c2fc80/typing_extensions-4.16.0-py3-none-any.whl",
+      "sha256": "481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8",
+      "released": "2026-07-02"
+    },
+    {
+      "unpack": "typing_extensions.whl",
+      "to": "python"
+    },
+    {
+      "fetch": "urllib3.whl",
+      "url": "https://files.pythonhosted.org/packages/92/9d/c4e665119135114480843e7ab388fa94d8480650450e6f8e26b70d323a4c/urllib3-2.8.0-py3-none-any.whl",
+      "sha256": "0cf3cae568d36aa9576b28dfb35f11328f1cb974ca7647d9475ebb86c75ac6e3",
+      "released": "2026-09-15"
+    },
+    {
+      "unpack": "urllib3.whl",
+      "to": "python"
+    },
+    {
+      "fetch": "vosk.whl",
+      "url": {
+        "x86_64": "https://files.pythonhosted.org/packages/fc/ca/83398cfcd557360a3d7b2d732aee1c5f6999f68618d1645f38d53e14c9ff/vosk-0.3.45-py3-none-manylinux_2_12_x86_64.manylinux2010_x86_64.whl",
+        "aarch64": "https://files.pythonhosted.org/packages/a4/23/3130a69fa0bf4f5566a52e415c18cd854bf561547bb6505666a6eb1bb625/vosk-0.3.45-py3-none-manylinux2014_aarch64.whl"
+      },
+      "sha256": {
+        "x86_64": "25e025093c4399d7278f543568ed8cc5460ac3a4bf48c23673ace1e25d26619f",
+        "aarch64": "54efb47dd890e544e9e20f0316413acec7f8680d04ec095c6140ab4e70262704"
+      },
+      "released": "2022-12-14"
+    },
+    {
+      "unpack": "vosk.whl",
+      "to": "python"
+    },
+    {
+      "fetch": "sherpa_onnx_bin.whl",
+      "url": {
+        "x86_64": "https://files.pythonhosted.org/packages/5f/40/d38c70d2564bc5b272c615e4d5bb1de6b14870ec7833ea5b4cfcf3f0ae69/sherpa_onnx_bin-2.0.4-py3-none-manylinux2014_x86_64.whl",
+        "aarch64": "https://files.pythonhosted.org/packages/eb/2a/2c7bef00b1407553d2213ea07e4df44866533a6bebf686bd599f585311d6/sherpa_onnx_bin-2.0.4-py3-none-manylinux2014_aarch64.whl"
+      },
+      "sha256": {
+        "x86_64": "6d833cf1226f5686b4a885eb22c774b9ed2c5b708b37cc02fb0e8f6e4219de0e",
+        "aarch64": "dfdfc0796c477b4354e8fef0a859b68394b2e95e7491d2174eb73078be5d843e"
+      },
+      "released": "2026-12-09"
+    },
+    {
+      "unpack": "sherpa_onnx_bin.whl",
+      "to": "sherpa-onnx",
+      "strip": 2,
+      "only": [
+        "bin/sherpa-onnx",
+        "bin/sherpa-onnx-offline",
+        "bin/sherpa-onnx-offline-tts",
+        "bin/sherpa-onnx-vad",
+        "bin/sherpa-onnx-vad-with-offline-asr",
+        "bin/sherpa-onnx-offline-speaker-diarization",
+        "bin/sherpa-onnx-keyword-spotter",
+        "bin/sherpa-onnx-offline-language-identification",
+        "bin/sherpa-onnx-offline-punctuation",
+        "bin/sherpa-onnx-offline-audio-tagging",
+        "bin/sherpa-onnx-offline-denoiser",
+        "bin/sherpa-onnx-offline-websocket-server",
+        "bin/sherpa-onnx-online-websocket-server",
+        "bin/sherpa-onnx-version"
+      ]
+    },
+    {
+      "link": "sherpa-onnx/lib",
+      "to": "../python/sherpa_onnx/lib"
+    },
+    {
+      "chmod": "sherpa-onnx/bin/sherpa-onnx",
+      "mode": "755"
+    },
+    {
+      "link": "bin/sherpa-onnx",
+      "to": "../sherpa-onnx/bin/sherpa-onnx"
+    },
+    {
+      "chmod": "sherpa-onnx/bin/sherpa-onnx-offline",
+      "mode": "755"
+    },
+    {
+      "link": "bin/sherpa-onnx-offline",
+      "to": "../sherpa-onnx/bin/sherpa-onnx-offline"
+    },
+    {
+      "chmod": "sherpa-onnx/bin/sherpa-onnx-offline-tts",
+      "mode": "755"
+    },
+    {
+      "link": "bin/sherpa-onnx-offline-tts",
+      "to": "../sherpa-onnx/bin/sherpa-onnx-offline-tts"
+    },
+    {
+      "chmod": "sherpa-onnx/bin/sherpa-onnx-vad",
+      "mode": "755"
+    },
+    {
+      "link": "bin/sherpa-onnx-vad",
+      "to": "../sherpa-onnx/bin/sherpa-onnx-vad"
+    },
+    {
+      "chmod": "sherpa-onnx/bin/sherpa-onnx-vad-with-offline-asr",
+      "mode": "755"
+    },
+    {
+      "link": "bin/sherpa-onnx-vad-with-offline-asr",
+      "to": "../sherpa-onnx/bin/sherpa-onnx-vad-with-offline-asr"
+    },
+    {
+      "chmod": "sherpa-onnx/bin/sherpa-onnx-offline-speaker-diarization",
+      "mode": "755"
+    },
+    {
+      "link": "bin/sherpa-onnx-offline-speaker-diarization",
+      "to": "../sherpa-onnx/bin/sherpa-onnx-offline-speaker-diarization"
+    },
+    {
+      "chmod": "sherpa-onnx/bin/sherpa-onnx-keyword-spotter",
+      "mode": "755"
+    },
+    {
+      "link": "bin/sherpa-onnx-keyword-spotter",
+      "to": "../sherpa-onnx/bin/sherpa-onnx-keyword-spotter"
+    },
+    {
+      "chmod": "sherpa-onnx/bin/sherpa-onnx-offline-language-identification",
+      "mode": "755"
+    },
+    {
+      "link": "bin/sherpa-onnx-offline-language-identification",
+      "to": "../sherpa-onnx/bin/sherpa-onnx-offline-language-identification"
+    },
+    {
+      "chmod": "sherpa-onnx/bin/sherpa-onnx-offline-punctuation",
+      "mode": "755"
+    },
+    {
+      "link": "bin/sherpa-onnx-offline-punctuation",
+      "to": "../sherpa-onnx/bin/sherpa-onnx-offline-punctuation"
+    },
+    {
+      "chmod": "sherpa-onnx/bin/sherpa-onnx-offline-audio-tagging",
+      "mode": "755"
+    },
+    {
+      "link": "bin/sherpa-onnx-offline-audio-tagging",
+      "to": "../sherpa-onnx/bin/sherpa-onnx-offline-audio-tagging"
+    },
+    {
+      "chmod": "sherpa-onnx/bin/sherpa-onnx-offline-denoiser",
+      "mode": "755"
+    },
+    {
+      "link": "bin/sherpa-onnx-offline-denoiser",
+      "to": "../sherpa-onnx/bin/sherpa-onnx-offline-denoiser"
+    },
+    {
+      "chmod": "sherpa-onnx/bin/sherpa-onnx-offline-websocket-server",
+      "mode": "755"
+    },
+    {
+      "link": "bin/sherpa-onnx-offline-websocket-server",
+      "to": "../sherpa-onnx/bin/sherpa-onnx-offline-websocket-server"
+    },
+    {
+      "chmod": "sherpa-onnx/bin/sherpa-onnx-online-websocket-server",
+      "mode": "755"
+    },
+    {
+      "link": "bin/sherpa-onnx-online-websocket-server",
+      "to": "../sherpa-onnx/bin/sherpa-onnx-online-websocket-server"
+    },
+    {
+      "chmod": "sherpa-onnx/bin/sherpa-onnx-version",
+      "mode": "755"
+    },
+    {
+      "link": "bin/sherpa-onnx-version",
+      "to": "../sherpa-onnx/bin/sherpa-onnx-version"
+    },
+    {
+      "fetch": "srt.tar.gz",
+      "url": "https://files.pythonhosted.org/packages/66/b7/4a1bc231e0681ebf339337b0cd05b91dc6a0d701fa852bb812e244b7a030/srt-3.5.3.tar.gz",
+      "sha256": "4884315043a4f0740fd1f878ed6caa376ac06d70e135f306a6dc44632eed0cc0",
+      "released": "2023-03-28"
+    },
+    {
+      "unpack": "srt.tar.gz",
+      "to": "python",
+      "strip": 1,
+      "only": [
+        "srt.py"
+      ]
+    },
+    {
+      "unpack": "srt.tar.gz",
+      "to": "licenses/srt",
+      "strip": 1,
+      "only": [
+        "LICENSE"
+      ]
+    },
+    {
+      "remove": [
+        "python/**/tests",
+        "python/*.data",
+        "python/bin",
+        "python/piper_tts/train",
+        "python/piper_tts/espeakbridge.c"
+      ]
+    },
+    {
+      "write": "libexec/say.py",
+      "text": "\"\"\"say: text to speech, offline. Engines: piper (German Thorsten and US English LJSpeech in the toolchain, any Piper\nvoice after `voice-models fetch piper:NAME` or your own .onnx), kokoro and kitten (English, `voice-models fetch\nkokoro-en` / `kitten-en`), sherpa (a sherpa-onnx TTS folder), chatterbox and chatterbox-turbo (the toolchain\nvoice-torch, when attached: cloning with --ref, 23 languages), or an OpenAI-compatible speech server (--server URL).\n\n    say [-l de|en|LANG] [-v VOICE] [-o OUT.wav|.mp3|.ogg|.opus|.flac|.m4a|-] [--speed 1.0] TEXT ...\n    say --model ~/models/my-voice.onnx \"Text\"          a local model (a Piper voice of your own, a folder ...)\n    say --server http://127.0.0.1:8880 -o a.mp3 \"Hi\"   a speech server\n    say --list\n\"\"\"\n\nfrom __future__ import annotations\n\nimport argparse\nimport json\nimport sys\nfrom pathlib import Path\n\nimport voice_common as vc\nimport voice_engines as ve\n\n\ndef list_voices() -> None:\n    for name, path in ve.piper_voices().items():\n        default = [code for code, voice in vc.DEFAULT_VOICES.items() if voice == name]\n        print(f\"piper   {name:36s} {path!s}\" + (f\"  (default for -l {default[0]})\" if default else \"\"))\n    for engine, folder in ((\"kokoro\", ve.KOKORO), (\"kitten\", ve.KITTEN)):\n        found = ve.sherpa_folder(folder)\n        if found:\n            voices = \", \".join(ve.KOKORO_VOICES) if engine == \"kokoro\" else \"--speaker 0-7\"\n            print(f\"{engine:7s} {folder:36s} {found!s}  ({voices!s})\")\n        else:\n            print(f\"{engine:7s} not here: voice-models fetch {engine!s}-en\")\n    for engine in ve.torch_engines():\n        print(f\"{engine:7s} (voice-torch; weights on first use)\")\n\n\ndef main(argv=None) -> int:\n    parser = argparse.ArgumentParser(prog=\"say\", description=\"Text to speech, offline.\")\n    parser.add_argument(\"text\", nargs=\"*\", help=\"what to say (else -f FILE, else standard input)\")\n    parser.add_argument(\"-f\", \"--file\", help=\"read the text from FILE\")\n    parser.add_argument(\"-o\", \"--output\", default=\"say.wav\",\n                        help=\"WAV, or MP3/OGG/OPUS/FLAC/M4A by the extension (FFmpeg); - for WAV on stdout\")\n    parser.add_argument(\"-l\", \"--lang\", help=\"de, en, en_GB, fr ... (default: guessed from the text, de or en)\")\n    parser.add_argument(\"-v\", \"--voice\", help=\"a Piper voice name, a Kokoro voice (af_bella ...), or what the \"\n                                              \"engine or server calls a voice\")\n    parser.add_argument(\"-m\", \"--model\", help=\"a local model: Piper .onnx (+ .onnx.json), a sherpa-onnx folder, a \"\n                                              \"Chatterbox checkpoint folder; or a name in $VOICE_MODELS_DIR or the cache\")\n    parser.add_argument(\"-e\", \"--engine\", default=\"auto\",\n                        help=\"auto, piper, kokoro, kitten, sherpa, chatterbox, chatterbox-turbo (voice-torch)\")\n    parser.add_argument(\"--ref\", help=\"a reference recording to clone the voice of (engines that can: chatterbox)\")\n    parser.add_argument(\"--server\", help=\"an OpenAI-compatible speech server (http://HOST:PORT): it speaks\")\n    parser.add_argument(\"--speed\", type=float, default=1.0, help=\"1.0 normal, 1.2 faster, 0.8 slower\")\n    parser.add_argument(\"--speaker\", type=int, help=\"speaker id of a voice with several\")\n    parser.add_argument(\"--pause\", type=float, default=0.0, help=\"seconds of silence after each sentence (piper)\")\n    parser.add_argument(\"--threads\", type=int, default=2)\n    parser.add_argument(\"--offline\", action=\"store_true\", help=\"never fetch anything\")\n    parser.add_argument(\"--list\", action=\"store_true\", help=\"the voices here, then exit\")\n    parser.add_argument(\"--json\", action=\"store_true\", help=\"print what was made as JSON (stdout)\")\n    parser.add_argument(\"-q\", \"--quiet\", action=\"store_true\")\n    args = parser.parse_args(argv)\n    if args.offline:\n        vc.set_offline()\n    if args.list:\n        list_voices()\n        return 0\n    if args.speed <= 0:\n        vc.fail(\"--speed must be above 0\")\n    if args.text:\n        text = \" \".join(args.text)\n    elif args.file:\n        text = Path(args.file).read_text(encoding=\"utf-8\")\n    else:\n        text = sys.stdin.read()\n    text = text.strip()\n    if not text:\n        vc.fail(\"nothing to say (give TEXT, -f FILE or standard input)\")\n    if args.server:\n        fmt = \"wav\" if args.output == \"-\" else (Path(args.output).suffix.lstrip(\".\").lower() or \"wav\")\n        engine_model = args.model or (None if args.engine == \"auto\" else args.engine)\n        data = ve.server_speech(args.server, text, engine_model, args.voice, fmt, args.speed, args.lang)\n        if args.output == \"-\":\n            sys.stdout.buffer.write(data)\n        else:\n            Path(args.output).write_bytes(data)\n        facts = {\"output\": args.output, \"server\": args.server, \"bytes\": len(data)}\n    else:\n        samples, rate, facts = ve.synthesize(text, args.engine, args.model, args.voice, args.lang, args.speed,\n                                             args.speaker, args.pause, args.threads, args.ref)\n        vc.write_audio(samples, rate, args.output)\n        facts = {\"output\": args.output, **facts}\n    if args.json:\n        print(json.dumps(facts))\n    elif not args.quiet:\n        if args.server:\n            print(f\"say: {facts['bytes']} bytes from {args.server} -> {args.output}\", file=sys.stderr)\n        else:\n            print(f\"say: {facts['seconds']} s of speech ({facts['engine']} {facts['voice']}, {facts['sample_rate']} \"\n                  f\"Hz) in {facts['took']} s (RTF {facts['rtf']}) -> {args.output}\", file=sys.stderr)\n    return 0\n\n\nif __name__ == \"__main__\":\n    sys.exit(vc.run_cli(main))\n",
+      "mode": "644"
+    },
+    {
+      "write": "libexec/transcribe.py",
+      "text": "\"\"\"transcribe: speech to text, offline. Engines: faster-whisper (default; Whisper base in the toolchain, tiny ...\nlarge-v3, turbo, distil-* fetched once), whisper-cpp (whisper.cpp, ggml models), sherpa (sherpa-onnx folders:\nWhisper, Moonshine, SenseVoice, NeMo Parakeet/Canary, Zipformer ...), vosk (Vosk folders), or an OpenAI-compatible\nserver (--server URL). --model takes a local file or folder, or a name found in $VOICE_MODELS_DIR / the cache.\n\n    transcribe audio.wav                          text on stdout (language detected)\n    transcribe -l de -f srt -o talk.srt talk.mp3  subtitles\n    transcribe -f json --words a.ogg              segments and word times as JSON\n    transcribe -m small -f vtt -o out/ *.m4a      another model; one file per input in out/\n    transcribe -e vosk -l de a.wav                another engine\n    transcribe --server http://127.0.0.1:8880 a.wav\n\"\"\"\n\nfrom __future__ import annotations\n\nimport argparse\nimport json\nimport sys\nfrom pathlib import Path\n\nimport voice_common as vc\nimport voice_engines as ve\n\nFORMATS = (\"txt\", \"srt\", \"vtt\", \"json\", \"tsv\")\n\n\ndef stamp(seconds: float, comma: bool) -> str:\n    millis = int(round(seconds * 1000))\n    hours, millis = divmod(millis, 3600000)\n    minutes, millis = divmod(millis, 60000)\n    secs, millis = divmod(millis, 1000)\n    return f\"{hours:02d}:{minutes:02d}:{secs:02d}{',' if comma else '.'}{millis:03d}\"\n\n\ndef rendered(result: dict, fmt: str) -> str:\n    segments = result[\"segments\"]\n    if fmt == \"txt\":\n        return result[\"text\"] + \"\\n\"\n    if fmt == \"json\":\n        return json.dumps(result, ensure_ascii=False, indent=2) + \"\\n\"\n    if fmt == \"tsv\":\n        return \"start\\tend\\ttext\\n\" + \"\".join(f\"{int(s['start'] * 1000)}\\t{int(s['end'] * 1000)}\\t{s['text']}\\n\"\n                                              for s in segments)\n    if fmt == \"srt\":\n        return \"\".join(f\"{index!s}\\n{stamp(s['start'], True)} --> {stamp(s['end'], True)}\\n{s['text']}\\n\\n\"\n                       for index, s in enumerate(segments, 1))\n    return \"WEBVTT\\n\\n\" + \"\".join(f\"{stamp(s['start'], False)} --> {stamp(s['end'], False)}\\n{s['text']}\\n\\n\"\n                                  for s in segments)\n\n\ndef from_server(args, path: str) -> dict:\n    model = args.model or (None if args.engine in (None, \"faster-whisper\") else args.engine)\n    data = ve.server_transcription(args.server, path, model, None if args.lang == \"auto\" else args.lang,\n                                   \"verbose_json\", args.prompt, args.task)\n    try:\n        answer = json.loads(data)\n    except ValueError:\n        answer = {\"text\": data.decode(\"utf-8\", \"replace\").strip()}\n    segments = [{\"start\": s.get(\"start\", 0.0), \"end\": s.get(\"end\", 0.0), \"text\": s.get(\"text\", \"\").strip()}\n                for s in answer.get(\"segments\") or []] or [{\"start\": 0.0, \"end\": answer.get(\"duration\", 0.0),\n                                                            \"text\": answer.get(\"text\", \"\").strip()}]\n    return {\"file\": path, \"engine\": \"server\", \"model\": model or \"whisper-1\", \"language\": answer.get(\"language\"),\n            \"duration\": answer.get(\"duration\"), \"took\": None, \"rtf\": None, \"text\": answer.get(\"text\", \"\").strip(),\n            \"segments\": segments, \"server\": args.server}\n\n\ndef main(argv=None) -> int:\n    parser = argparse.ArgumentParser(prog=\"transcribe\", description=\"Speech to text, offline.\")\n    parser.add_argument(\"inputs\", nargs=\"+\", help=\"audio or video files (any format FFmpeg reads); - for stdin\")\n    parser.add_argument(\"-e\", \"--engine\", default=\"faster-whisper\", choices=(*ve.STT_ENGINES,))\n    parser.add_argument(\"-m\", \"--model\", help=\"faster-whisper: base (default), tiny, small, medium, large-v3, turbo, \"\n                                              \"distil-large-v3, a HF repo or folder; whisper-cpp: a size or a ggml \"\n                                              \".bin; sherpa, vosk: a folder (or its name in the cache)\")\n    parser.add_argument(\"-l\", \"--lang\", default=\"auto\", help=\"de, en, fr ... (default: detected)\")\n    parser.add_argument(\"-f\", \"--format\", choices=(*FORMATS, \"all\"), default=\"txt\")\n    parser.add_argument(\"-o\", \"--output\", help=\"a file, or a folder (ends in /, or several inputs): NAME.FORMAT\")\n    parser.add_argument(\"--task\", choices=(\"transcribe\", \"translate\"), default=\"transcribe\")\n    parser.add_argument(\"--vad\", action=\"store_true\", help=\"skip silence first (Silero VAD)\")\n    parser.add_argument(\"--words\", action=\"store_true\", help=\"word times (json carries them)\")\n    parser.add_argument(\"--beam-size\", type=int, default=5)\n    parser.add_argument(\"--prompt\", help=\"text that came before, or names and terms to expect\")\n    parser.add_argument(\"--threads\", type=int, default=0, help=\"CPU threads (0: the engine's default)\")\n    parser.add_argument(\"--compute-type\", default=\"int8\", help=\"faster-whisper: int8 (default), float32 ...\")\n    parser.add_argument(\"--server\", help=\"an OpenAI-compatible speech server (http://HOST:PORT): it transcribes\")\n    parser.add_argument(\"--offline\", action=\"store_true\", help=\"never fetch anything\")\n    parser.add_argument(\"-q\", \"--quiet\", action=\"store_true\")\n    args = parser.parse_args(argv)\n    if args.offline:\n        vc.set_offline()\n    formats = FORMATS if args.format == \"all\" else (args.format,)\n    many = len(args.inputs) > 1 or len(formats) > 1 or (args.output or \"\").endswith(\"/\") or \\\n        bool(args.output and Path(args.output).is_dir())\n    if many and args.output:\n        Path(args.output).mkdir(parents=True, exist_ok=True)\n    for path in args.inputs:\n        if args.server:\n            result = from_server(args, path)\n        else:\n            samples = vc.read_audio(path)\n            result = {\"file\": path, **ve.recognize(samples, args.engine, args.model, args.lang, args.task, args.words,\n                                                   args.vad, args.beam_size, args.prompt, args.threads,\n                                                   args.compute_type)}\n        if not args.quiet:\n            where = f\"server {args.server}\" if args.server else \\\n                f\"{result['took']} s (RTF {result['rtf']}), {result['engine']} {result['model']}\"\n            print(f\"transcribe: {path!s}: {result['duration']} s, language {result['language']}, {where!s}\",\n                  file=sys.stderr)\n        for fmt in formats:\n            text = rendered(result, fmt)\n            if not args.output:\n                sys.stdout.write(text if fmt != \"json\" or len(args.inputs) == 1 else json.dumps(result) + \"\\n\")\n            elif many:\n                stem = \"stdin\" if path == \"-\" else Path(path).stem\n                Path(args.output, f\"{stem!s}.{fmt!s}\").write_text(text, encoding=\"utf-8\")\n            else:\n                Path(args.output).write_text(text, encoding=\"utf-8\")\n    sys.stdout.flush()\n    return 0\n\n\nif __name__ == \"__main__\":\n    sys.exit(vc.run_cli(main))\n",
+      "mode": "644"
+    },
+    {
+      "write": "libexec/vad.py",
+      "text": "\"\"\"vad: where the speech is in an audio file - Silero VAD through sherpa-onnx, offline.\n\n    vad talk.wav                         one line per speech segment: start end (seconds), then a summary\n    vad --json talk.mp3                  the segments as JSON\n    vad --split parts/ talk.wav          each segment as parts/talk-001.wav ...\n    vad --trim speech-only.wav talk.wav  the speech alone, the silence cut out\n\"\"\"\n\nfrom __future__ import annotations\n\nimport argparse\nimport json\nimport sys\nfrom pathlib import Path\n\nimport voice_common as vc\n\nRATE = 16000\n\n\ndef segments(samples, args) -> list[tuple[float, float]]:\n    import sherpa_onnx\n    config = sherpa_onnx.VadModelConfig()\n    config.silero_vad.model = str(vc.SILERO_VAD)\n    config.silero_vad.threshold = args.threshold\n    config.silero_vad.min_silence_duration = args.min_silence\n    config.silero_vad.min_speech_duration = args.min_speech\n    config.silero_vad.max_speech_duration = args.max_speech\n    config.sample_rate = RATE\n    config.num_threads = 1\n    config.provider = \"cpu\"\n    if not config.validate():\n        vc.fail(f\"{vc.SILERO_VAD}: the VAD model is not usable\")\n    window = config.silero_vad.window_size\n    detector = sherpa_onnx.VoiceActivityDetector(config, buffer_size_in_seconds=len(samples) / RATE + 2)\n    found = []\n\n    def drain():\n        while not detector.empty():\n            start = detector.front.start\n            found.append((start / RATE, (start + len(detector.front.samples)) / RATE))\n            detector.pop()\n\n    for offset in range(0, len(samples), window):\n        detector.accept_waveform(samples[offset:offset + window])\n        drain()\n    detector.flush()\n    drain()\n    return found\n\n\ndef main(argv=None) -> int:\n    parser = argparse.ArgumentParser(prog=\"vad\", description=\"Speech segments of an audio file (Silero VAD).\")\n    parser.add_argument(\"input\", help=\"audio or video file (any format FFmpeg reads); - for stdin\")\n    parser.add_argument(\"--json\", action=\"store_true\")\n    parser.add_argument(\"--split\", metavar=\"DIR\", help=\"write each speech segment as a WAV file into DIR\")\n    parser.add_argument(\"--trim\", metavar=\"OUT\", help=\"write the speech alone (silence cut out) to OUT\")\n    parser.add_argument(\"--pad\", type=float, default=0.1, help=\"seconds kept around each segment (split, trim)\")\n    parser.add_argument(\"--threshold\", type=float, default=0.5, help=\"speech probability (0-1, default 0.5)\")\n    parser.add_argument(\"--min-silence\", type=float, default=0.25, help=\"seconds of silence that end a segment\")\n    parser.add_argument(\"--min-speech\", type=float, default=0.25, help=\"shortest segment in seconds\")\n    parser.add_argument(\"--max-speech\", type=float, default=30.0, help=\"longest segment in seconds\")\n    args = parser.parse_args(argv)\n    import numpy as np\n    samples = vc.read_audio(args.input, RATE)\n    found = segments(samples, args)\n    total = len(samples) / RATE\n    speech = sum(end - start for start, end in found)\n    pad = int(args.pad * RATE)\n    pieces = [samples[max(0, int(start * RATE) - pad):int(end * RATE) + pad] for start, end in found]\n    if args.split:\n        folder = Path(args.split)\n        folder.mkdir(parents=True, exist_ok=True)\n        stem = \"stdin\" if args.input == \"-\" else Path(args.input).stem\n        for index, piece in enumerate(pieces, 1):\n            vc.write_audio(piece, RATE, str(folder / f\"{stem!s}-{index:03d}.wav\"))\n    if args.trim:\n        vc.write_audio(np.concatenate(pieces) if pieces else np.zeros(0, np.float32), RATE, args.trim)\n    if args.json:\n        print(json.dumps({\"file\": args.input, \"duration\": round(total, 3), \"speech\": round(speech, 3),\n                          \"segments\": [{\"start\": round(s, 3), \"end\": round(e, 3)} for s, e in found]}))\n    else:\n        for start, end in found:\n            print(f\"{start:9.3f} {end:9.3f}\")\n        print(f\"{len(found)} speech segments, {speech:.2f} s of speech in {total:.2f} s\")\n    return 0\n\n\nif __name__ == \"__main__\":\n    sys.exit(vc.run_cli(main))\n",
+      "mode": "644"
+    },
+    {
+      "write": "libexec/diarize.py",
+      "text": "\"\"\"diarize: who spoke when - sherpa-onnx's speaker diarization (pyannote segmentation 3.0 + a speaker embedding\nmodel), offline. Its models: `voice-models fetch diarization` once (40 MiB), or --segmentation/--embedding PATH.\n\n    diarize meeting.wav                  start end speaker, one line a turn\n    diarize --speakers 2 --json call.mp3\n    diarize --transcribe -l de talk.wav  each turn with its text (faster-whisper)\n\"\"\"\n\nfrom __future__ import annotations\n\nimport argparse\nimport json\nimport sys\n\nimport voice_common as vc\nimport voice_engines as ve\n\nSEGMENTATION = \"sherpa-onnx-pyannote-segmentation-3-0\"\nEMBEDDING = \"3dspeaker_speech_eres2net_base_sv_zh-cn_3dspeaker_16k.onnx\"\n\n\ndef model(path, name, what):\n    found = vc.find(path or name, \"sherpa-onnx\")\n    if not found:\n        vc.fail(f\"no {what!s} model ({path or name}): voice-models fetch diarization, or --{what!s} PATH\")\n    if found.is_dir():\n        candidates = sorted(found.glob(\"model.int8.onnx\")) or sorted(found.glob(\"*.onnx\"))\n        if not candidates:\n            vc.fail(f\"{found!s}: no .onnx\")\n        found = candidates[0]\n    return str(found)\n\n\ndef main(argv=None) -> int:\n    parser = argparse.ArgumentParser(prog=\"diarize\", description=\"Who spoke when (sherpa-onnx).\")\n    parser.add_argument(\"input\", help=\"audio or video file (any format FFmpeg reads)\")\n    parser.add_argument(\"--speakers\", type=int, default=-1, help=\"how many speakers, if known\")\n    parser.add_argument(\"--threshold\", type=float, default=0.5, help=\"clustering threshold when the number is \"\n                                                                     \"unknown (smaller: more speakers)\")\n    parser.add_argument(\"--segmentation\", help=\"pyannote segmentation .onnx or folder\")\n    parser.add_argument(\"--embedding\", help=\"speaker embedding .onnx\")\n    parser.add_argument(\"--transcribe\", action=\"store_true\", help=\"add each turn's text (faster-whisper)\")\n    parser.add_argument(\"-l\", \"--lang\", default=\"auto\")\n    parser.add_argument(\"-m\", \"--model\", help=\"the faster-whisper model of --transcribe (default base)\")\n    parser.add_argument(\"--json\", action=\"store_true\")\n    parser.add_argument(\"--threads\", type=int, default=2)\n    args = parser.parse_args(argv)\n    import sherpa_onnx\n    config = sherpa_onnx.OfflineSpeakerDiarizationConfig(\n        segmentation=sherpa_onnx.OfflineSpeakerSegmentationModelConfig(\n            pyannote=sherpa_onnx.OfflineSpeakerSegmentationPyannoteModelConfig(\n                model=model(args.segmentation, SEGMENTATION, \"segmentation\")), num_threads=args.threads),\n        embedding=sherpa_onnx.SpeakerEmbeddingExtractorConfig(\n            model=model(args.embedding, EMBEDDING, \"embedding\"), num_threads=args.threads),\n        clustering=sherpa_onnx.FastClusteringConfig(num_clusters=args.speakers, threshold=args.threshold),\n        min_duration_on=0.3, min_duration_off=0.5)\n    if not config.validate():\n        vc.fail(\"the diarization models are not usable\")\n    diarizer = sherpa_onnx.OfflineSpeakerDiarization(config)\n    samples = vc.read_audio(args.input, diarizer.sample_rate)\n    turns = []\n    for segment in diarizer.process(samples).sort_by_start_time():\n        turn = {\"start\": round(segment.start, 3), \"end\": round(segment.end, 3), \"speaker\": int(segment.speaker)}\n        if args.transcribe:\n            piece = samples[int(segment.start * 16000):int(segment.end * 16000)]\n            turn[\"text\"] = ve.recognize(piece, \"faster-whisper\", args.model, args.lang)[\"text\"]\n        turns.append(turn)\n    if args.json:\n        print(json.dumps({\"file\": args.input, \"speakers\": len({t[\"speaker\"] for t in turns}), \"turns\": turns},\n                         ensure_ascii=False))\n    else:\n        for turn in turns:\n            print(f\"{turn['start']:9.3f} {turn['end']:9.3f} speaker_{turn['speaker']:02d}\" +\n                  (f\"  {turn['text']}\" if \"text\" in turn else \"\"))\n    return 0\n\n\nif __name__ == \"__main__\":\n    sys.exit(vc.run_cli(main))\n",
+      "mode": "644"
+    },
+    {
+      "write": "libexec/voice_models.py",
+      "text": "\"\"\"voice-models: the models of the toolchain voice - shipped (read-only), fetched (the cache ~/.cache/voice-models,\n$VOICE_MODELS) and your own ($VOICE_MODELS_DIR, a colon list of folders, e.g. a host folder mounted read-only).\nNothing is fetched unless asked for here or by an engine that is given a model that is not here.\n\n    voice-models list                              all of them, with their paths\n    voice-models fetch NAME ...                    kokoro-en, kitten-en, diarization, canary, parakeet, moonshine-en,\n                                                   vosk-de, vosk-en, piper:VOICE, whisper:SIZE, whisper-cpp:SIZE,\n                                                   sherpa:TAG/FILE, vosk:NAME, hf:OWNER/REPO\n    voice-models import PATH [--as NAME] [--copy]  a model of yours into the cache (linked unless --copy)\n    voice-models path NAME | remove NAME\n\"\"\"\n\nfrom __future__ import annotations\n\nimport argparse\nimport hashlib\nimport json\nimport shutil\nimport sys\nimport tarfile\nimport tempfile\nimport urllib.request\nimport zipfile\nfrom pathlib import Path\n\nimport voice_common as vc\n\nSHERPA = \"https://github.com/k2-fsa/sherpa-onnx/releases/download\"\nPIPER_HUB = \"https://huggingface.co/rhasspy/piper-voices/resolve/main\"\nGGML_HUB = \"https://huggingface.co/ggerganov/whisper.cpp/resolve/main\"\nVOSK = \"https://alphacephei.com/vosk/models\"\n# Curated: NAME -> (what, licence, [(sherpa TAG/FILE or URL, SHA-256 or None)]). The SHA-256 are those GitHub shows\n# for the release assets (the older assets have none: fetched over TLS only).\nCURATED = {\n    \"kokoro-en\": (\"Kokoro v0.19 int8, English, 11 voices (say -e kokoro -v af_bella), 145 MiB\", \"Apache-2.0\", [\n        (\"tts-models/kokoro-int8-en-v0_19.tar.bz2\", \"c9f0dd393615805b0bab050c340834d5e684e732aec91c0e860cd30e982c08bd\"),\n        (\"tts-models/lexicon-en-us.txt\", \"8b67ae549a465eee78f92ecb74644ad90c3c58ce65f19c68baf85878a10ef73a\"),\n        (\"tts-models/english-tn.tar.bz2\", \"d8155f6f4ce83840b740061691594beff9d2d6513e254c727022152457b8d3d0\")]),\n    \"kitten-en\": (\"KittenTTS nano v0.8 int8, English, 8 voices (say -e kitten --speaker 0-7), 36 MiB\", \"Apache-2.0\", [\n        (\"tts-models/kitten-nano-en-v0_8-int8.tar.bz2\",\n         \"6fa5be852612ce761094ba74ee6123b4fc4acfefa79bf64dc63acae4a83af2fd\"),\n        (\"tts-models/lexicon-en-us.txt\", \"8b67ae549a465eee78f92ecb74644ad90c3c58ce65f19c68baf85878a10ef73a\"),\n        (\"tts-models/english-tn.tar.bz2\", \"d8155f6f4ce83840b740061691594beff9d2d6513e254c727022152457b8d3d0\")]),\n    \"diarization\": (\"pyannote segmentation 3.0 + 3D-Speaker ERes2Net embedding (diarize), 45 MiB\",\n                    \"MIT; Apache-2.0\", [\n        (\"speaker-segmentation-models/sherpa-onnx-pyannote-segmentation-3-0.tar.bz2\", None),\n        (\"speaker-recongition-models/3dspeaker_speech_eres2net_base_sv_zh-cn_3dspeaker_16k.onnx\",\n         \"f1ee61be04000b50392a63442e5dd9feaea7e81dddd494d3647cf1c3d88a1498\")]),\n    \"canary\": (\"NVIDIA Canary 180M flash int8: en, de, es, fr, translation (transcribe -e sherpa -m \"\n               \"sherpa-onnx-nemo-canary-180m-flash-en-es-de-fr-int8), 200 MiB\", \"CC-BY-4.0\", [\n        (\"asr-models/sherpa-onnx-nemo-canary-180m-flash-en-es-de-fr-int8.tar.bz2\",\n         \"7a38ed8b13f014ad632b09ff8d22e0c6f1359dd046af9235d281dfae841b9ab9\")]),\n    \"parakeet\": (\"NVIDIA Parakeet TDT 0.6B v3 int8: 25 European languages (transcribe -e sherpa -m \"\n                 \"sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8), 640 MiB\", \"CC-BY-4.0\", [\n        (\"asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2\",\n         \"45894326b0394a80b928be7f80dad937e94275acd0ebbd8de356c95f4d539f9d\")]),\n    \"moonshine-en\": (\"Moonshine tiny int8, English (transcribe -e sherpa -m sherpa-onnx-moonshine-tiny-en-int8), \"\n                     \"120 MiB\", \"MIT\", [(\"asr-models/sherpa-onnx-moonshine-tiny-en-int8.tar.bz2\", None)]),\n    \"sensevoice\": (\"SenseVoice small int8: zh, en, ja, ko, yue (transcribe -e sherpa -m \"\n                   \"sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2025-09-09), 230 MiB\", \"FunASR model licence\", [\n        (\"asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2025-09-09.tar.bz2\",\n         \"7305f7905bfcf77fa0b39388a313f3da35c68d971661a65475b56fb2162c8e63\")]),\n    \"vosk-de\": (\"Vosk small German 0.15 (transcribe -e vosk -l de), 45 MiB\", \"Apache-2.0\", [\n        (f\"{VOSK}/vosk-model-small-de-0.15.zip\", None)]),\n    \"vosk-en\": (\"Vosk small US English 0.15 (transcribe -e vosk -l en), 40 MiB\", \"Apache-2.0\", [\n        (f\"{VOSK}/vosk-model-small-en-us-0.15.zip\", None)]),\n}\nWHISPER_SIZES = (\"tiny\", \"tiny.en\", \"base.en\", \"small\", \"small.en\", \"distil-small.en\", \"medium\", \"medium.en\",\n                 \"distil-medium.en\", \"large-v1\", \"large-v2\", \"large-v3\", \"large\", \"distil-large-v2\",\n                 \"distil-large-v3\", \"distil-large-v3.5\", \"large-v3-turbo\", \"turbo\")\n\n\ndef say(message: str) -> None:\n    print(f\"voice-models: {message!s}\", file=sys.stderr)\n\n\ndef download(url: str, target: Path, sha256: str | None = None) -> Path:\n    \"\"\"URL to TARGET (via a temporary file beside it); with SHA256, refused unless the file has it.\"\"\"\n    if vc.offline():\n        vc.fail(f\"offline: {url!s} is not fetched\")\n    target.parent.mkdir(parents=True, exist_ok=True)\n    digest = hashlib.sha256()\n    say(f\"fetching {url!s}\")\n    with tempfile.NamedTemporaryFile(dir=target.parent, prefix=\".part-\", delete=False) as part:\n        try:\n            with urllib.request.urlopen(url, timeout=120) as source:  # noqa: S310 - https URLs of this file only\n                while block := source.read(1 << 20):\n                    part.write(block)\n                    digest.update(block)\n        except OSError as exc:\n            Path(part.name).unlink(missing_ok=True)\n            vc.fail(f\"{url!s}: {getattr(exc, 'reason', None) or exc} (sandbox-ai opens huggingface.co, *.hf.co, \"\n                    \"github.com, release-assets.githubusercontent.com and alphacephei.com for this toolchain unless \"\n                    \"the mode keeps them closed)\")\n    if sha256 and digest.hexdigest() != sha256:\n        Path(part.name).unlink(missing_ok=True)\n        vc.fail(f\"{url!s}: SHA-256 {digest.hexdigest()} is not the pinned {sha256!s}: not taken\")\n    Path(part.name).replace(target)\n    return target\n\n\ndef unpacked(archive: Path, into: Path, skip=(\"espeak-ng-data\",)) -> Path:\n    \"\"\"A tar or zip archive into INTO, without trusting it; the archive is deleted. Returns its top folder.\"\"\"\n    if archive.suffix == \".zip\":\n        with zipfile.ZipFile(archive) as source:\n            names = [n for n in source.namelist() if not Path(n).is_absolute() and \"..\" not in Path(n).parts]\n            source.extractall(into, members=names)\n            top = names[0].split(\"/\")[0] if names else \"\"\n    else:\n        with tarfile.open(archive) as tar:\n            members = [m for m in tar.getmembers() if not any(f\"/{name!s}/\" in f\"/{m.name}/\" for name in skip)]\n            tar.extractall(into, members=members, filter=\"data\")\n            top = members[0].name.split(\"/\")[0] if members else \"\"\n    archive.unlink()\n    return into / top\n\n\ndef fetch_file(spec: str, sha256: str | None, kind: str) -> Path:\n    url = spec if spec.startswith(\"https://\") else f\"{SHERPA}/{spec!s}\"\n    folder = vc.cache() / kind\n    target = download(url, folder / url.rsplit(\"/\", 1)[1], sha256)\n    if target.name.endswith((\".tar.bz2\", \".tar.gz\", \".tgz\", \".tar.xz\", \".zip\")):\n        return unpacked(target, folder)\n    return target\n\n\ndef fetch_piper(name: str) -> Path:\n    from piper_tts.download_voices import VOICE_PATTERN, download_voice\n    if not VOICE_PATTERN.match(name):\n        vc.fail(f\"piper:{name!s}: a voice is LANG_REGION-NAME-QUALITY, e.g. en_GB-alba-medium\")\n    folder = vc.cache() / \"piper\"\n    folder.mkdir(parents=True, exist_ok=True)\n    if vc.offline():\n        vc.fail(f\"offline: piper:{name!s} is not fetched\")\n    say(f\"fetching the Piper voice {name!s} from huggingface.co/rhasspy/piper-voices\")\n    current = download_voice(name, folder)\n    family, rest = current.split(\"_\", 1)\n    region, voice, quality = rest.split(\"-\", 2)\n    card = folder / f\"{current!s}.MODEL_CARD\"\n    try:\n        download(f\"{PIPER_HUB}/{family!s}/{family!s}_{region!s}/{voice!s}/{quality!s}/MODEL_CARD\", card)\n        licence = [line.strip(\"* \").strip() for line in card.read_text(encoding=\"utf-8\").splitlines()\n                   if line.strip(\"* \").lower().startswith(\"license\")]\n        say(f\"{current!s}: {licence[0] if licence else 'its MODEL_CARD names no licence'} (see {card!s})\")\n    except vc.Failed:\n        say(f\"{current!s}: no MODEL_CARD fetched - check the voice's licence before you pass audio of it on\")\n    return folder / f\"{current!s}.onnx\"\n\n\ndef fetch_whisper(name: str) -> Path:\n    from faster_whisper.utils import download_model\n    if vc.offline():\n        vc.fail(f\"offline: whisper:{name!s} is not fetched\")\n    root = vc.cache() / \"whisper\"\n    say(f\"fetching Whisper {name!s} (faster-whisper's CTranslate2 conversion) into {root!s}\")\n    return Path(download_model(name, cache_dir=str(root)))\n\n\ndef fetch(spec: str) -> Path:\n    kind, _, rest = spec.partition(\":\")\n    if vc.offline():\n        vc.fail(f\"offline (--offline, VOICE_OFFLINE or HF_HUB_OFFLINE): {spec!s} is not fetched\")\n    if spec in CURATED:\n        found = None\n        for item, sha256 in CURATED[spec][2]:\n            path = fetch_file(item, sha256, \"vosk\" if spec.startswith(\"vosk\") else \"sherpa-onnx\")\n            found = found or path\n        say(f\"{spec!s}: licence {CURATED[spec][1]}\")\n        return found\n    if kind == \"piper\" and rest:\n        return fetch_piper(rest)\n    if kind == \"whisper\" and rest:\n        return fetch_whisper(rest)\n    if kind == \"whisper-cpp\" and rest:\n        name = rest if rest.endswith(\".bin\") else f\"ggml-{rest!s}.bin\"\n        return download(f\"{GGML_HUB}/{name!s}\", vc.cache() / \"whisper-cpp\" / name)\n    if kind == \"sherpa\" and rest:\n        return fetch_file(rest, None, \"sherpa-onnx\")\n    if kind == \"vosk\" and rest:\n        return fetch_file(f\"{VOSK}/{rest.removesuffix('.zip')}.zip\", None, \"vosk\")\n    if kind == \"hf\" and rest:\n        from huggingface_hub import snapshot_download\n        if vc.offline():\n            vc.fail(f\"offline: {spec!s} is not fetched\")\n        return Path(snapshot_download(rest, cache_dir=str(vc.cache() / \"hf\")))\n    vc.fail(f\"{spec!s}: {', '.join(CURATED)}, piper:VOICE, whisper:SIZE, whisper-cpp:SIZE, sherpa:TAG/FILE, \"\n            \"vosk:NAME or hf:REPO\")\n\n\ndef kind_of(path: Path) -> str:\n    \"\"\"Which cache folder a model of the user's belongs in.\"\"\"\n    if path.is_file():\n        if path.suffix == \".onnx\" and path.with_name(path.name + \".json\").exists():\n            return \"piper\"\n        if path.suffix == \".bin\" and path.name.startswith(\"ggml\"):\n            return \"whisper-cpp\"\n        if path.suffix in (\".wav\", \".mp3\", \".flac\", \".ogg\"):\n            return \"references\"\n        if path.suffix == \".onnx\":\n            return \"sherpa-onnx\"\n        return \"torch\"\n    names = {p.name for p in path.iterdir()}\n    if {\"model.bin\", \"config.json\"} <= names:\n        return \"whisper\"\n    if \"am\" in names and \"conf\" in names:\n        return \"vosk\"\n    if any(name.endswith(\".onnx\") for name in names) and any(name.endswith(\"tokens.txt\") for name in names):\n        return \"sherpa-onnx\"\n    return \"torch\"\n\n\ndef import_model(source: str, name: str | None, copy: bool) -> Path:\n    path = Path(source).expanduser().resolve()\n    if not path.exists():\n        vc.fail(f\"{source!s}: no such file or folder\")\n    kind = kind_of(path)\n    target = vc.cache() / kind / (name or path.name)\n    if name and path.is_file() and not name.endswith(path.suffix):\n        target = target.with_name(name + path.suffix)\n    target.parent.mkdir(parents=True, exist_ok=True)\n    pairs = [(path, target)]\n    if kind == \"piper\":\n        pairs.append((path.with_name(path.name + \".json\"), target.with_name(target.name + \".json\")))\n    for origin, destination in pairs:\n        if destination.exists() or destination.is_symlink():\n            vc.fail(f\"{destination!s} exists (voice-models remove it first)\")\n        if copy:\n            (shutil.copytree if origin.is_dir() else shutil.copy2)(origin, destination)\n        else:\n            destination.symlink_to(origin)\n    say(f\"{'copied' if copy else 'linked'} as {kind!s} model: {target!s}\")\n    return target\n\n\ndef located(spec: str) -> Path | None:\n    kind, _, rest = spec.partition(\":\")\n    if spec in CURATED:\n        first = CURATED[spec][2][0][0]\n        name = first.rsplit(\"/\", 1)[1]\n        for suffix in (\".tar.bz2\", \".zip\"):\n            name = name.removesuffix(suffix)\n        return vc.find(name, \"vosk\" if spec.startswith(\"vosk\") else \"sherpa-onnx\")\n    if kind == \"piper\":\n        return vc.find(rest, \"piper\", (\".onnx\",))\n    if kind == \"whisper\":\n        import voice_engines\n        try:\n            vc.set_offline()\n            return Path(voice_engines.whisper_location(rest))\n        except vc.Failed:\n            return None\n    if kind == \"whisper-cpp\":\n        return vc.find(rest, \"whisper-cpp\", (\"\", \".bin\")) or vc.find(f\"ggml-{rest!s}\", \"whisper-cpp\", (\".bin\",))\n    if kind in (\"sherpa\", \"vosk\"):\n        return vc.find(rest.rsplit(\"/\", 1)[-1].split(\".tar\")[0].removesuffix(\".zip\"),\n                       \"sherpa-onnx\" if kind == \"sherpa\" else kind)\n    return vc.find(spec, \"sherpa-onnx\") or vc.find(spec, \"piper\", (\".onnx\",)) or vc.find(spec, \"vosk\")\n\n\ndef size(path: Path) -> str:\n    try:\n        total = sum(f.stat().st_size for f in path.rglob(\"*\") if f.is_file()) if path.is_dir() else path.stat().st_size\n    except OSError:\n        return \"?\"\n    return f\"{total / (1 << 20):.0f} MiB\"\n\n\ndef entries() -> list[dict]:\n    \"\"\"Every model found: {\"where\": toolchain|cache|local|hf-cache, \"kind\", \"name\", \"path\", \"size\"}.\"\"\"\n    found = []\n    places = [(\"toolchain\", vc.MODELS)] + [(\"local\", folder) for folder in vc.local_dirs()] + \\\n        [(\"cache\", vc.cache())]\n    kinds = (\"piper\", \"whisper\", \"whisper-cpp\", \"vosk\", \"sherpa-onnx\", \"torch\", \"references\", \"vad\", \"hf\")\n    for where, root in places:\n        if not root.is_dir():\n            continue\n        for kind_dir in sorted(p for p in root.iterdir() if p.is_dir() and p.name in kinds):\n            for item in sorted(kind_dir.iterdir()):\n                if item.name.startswith(\".\") or item.name.endswith((\".json\", \".MODEL_CARD\")):\n                    continue\n                name = item.stem if item.suffix == \".onnx\" and kind_dir.name == \"piper\" else item.name\n                found.append({\"where\": where, \"kind\": kind_dir.name, \"name\": name, \"path\": str(item),\n                              \"size\": size(item)})\n        if where == \"local\":  # a local folder may hold models directly, not by kind\n            for item in sorted(root.iterdir()):\n                if item.name in kinds or item.name.startswith(\".\") or item.name.endswith(\".json\"):\n                    continue\n                if item.is_dir() or item.suffix in (\".onnx\", \".bin\", \".pt\", \".safetensors\", \".wav\"):\n                    kind = kind_of(item)\n                    found.append({\"where\": where, \"kind\": kind, \"path\": str(item), \"size\": size(item),\n                                  \"name\": item.stem if kind == \"piper\" else item.name})\n    hub = vc.hf_hub_cache()\n    for repo in sorted(hub.glob(\"models--*\")) if hub.is_dir() else []:\n        name = repo.name.removeprefix(\"models--\").replace(\"--\", \"/\")\n        if any(word in name.lower() for word in (\"whisper\", \"piper\", \"tts\", \"speech\", \"voice\", \"vosk\", \"kokoro\")):\n            found.append({\"where\": \"hf-cache\", \"kind\": \"hf\", \"name\": name, \"path\": str(repo), \"size\": size(repo)})\n    return found\n\n\ndef listing(as_json: bool) -> None:\n    found = entries()\n    if as_json:\n        print(json.dumps({\"models\": found, \"fetchable\": {k: v[0] for k, v in CURATED.items()}}, indent=2))\n        return\n    for where in (\"toolchain\", \"local\", \"cache\", \"hf-cache\"):\n        rows = [item for item in found if item[\"where\"] == where]\n        title = {\"toolchain\": \"Shipped (read-only)\", \"local\": \"Local ($VOICE_MODELS_DIR)\",\n                 \"cache\": f\"Fetched ({vc.cache()})\", \"hf-cache\": f\"Hugging Face cache ({vc.hf_hub_cache()})\"}[where]\n        if rows or where in (\"toolchain\", \"cache\"):\n            print(title + \":\")\n        for item in rows:\n            print(f\"  {item['kind']:12s} {item['name']:52s} {item['size']:>9s}  {item['path']}\")\n        if not rows and where == \"cache\":\n            print(\"  (nothing fetched yet)\")\n    print(\"Fetch on demand (voice-models fetch NAME):\")\n    for name, (what, licence, _) in CURATED.items():\n        print(f\"  {name:14s} {what!s} [{licence!s}]\")\n    print(\"  piper:VOICE (https://huggingface.co/rhasspy/piper-voices), whisper:SIZE / whisper-cpp:SIZE \"\n          f\"({', '.join(WHISPER_SIZES[:6])} ... turbo), sherpa:TAG/FILE \"\n          \"(https://github.com/k2-fsa/sherpa-onnx/releases), vosk:NAME (https://alphacephei.com/vosk/models), \"\n          \"hf:OWNER/REPO\")\n\n\ndef main(argv=None) -> int:\n    parser = argparse.ArgumentParser(prog=\"voice-models\", description=\"Models of the toolchain voice.\")\n    parser.add_argument(\"--offline\", action=\"store_true\")\n    sub = parser.add_subparsers(dest=\"command\", required=True)\n    lister = sub.add_parser(\"list\")\n    lister.add_argument(\"--json\", action=\"store_true\")\n    getter = sub.add_parser(\"fetch\")\n    getter.add_argument(\"names\", nargs=\"+\")\n    importer = sub.add_parser(\"import\", help=\"a model of yours into the cache (a link, or --copy)\")\n    importer.add_argument(\"path\")\n    importer.add_argument(\"--as\", dest=\"name\")\n    importer.add_argument(\"--copy\", action=\"store_true\")\n    finder = sub.add_parser(\"path\")\n    finder.add_argument(\"name\")\n    remover = sub.add_parser(\"remove\", help=\"delete a fetched or imported model from the cache\")\n    remover.add_argument(\"name\")\n    args = parser.parse_args(argv)\n    if args.offline:\n        vc.set_offline()\n    if args.command == \"list\":\n        listing(args.json)\n    elif args.command == \"fetch\":\n        for name in args.names:\n            print(fetch(name))\n    elif args.command == \"import\":\n        print(import_model(args.path, args.name, args.copy))\n    elif args.command == \"path\":\n        found = located(args.name)\n        if not found:\n            vc.fail(f\"{args.name}: not here (voice-models fetch {args.name})\")\n        print(found)\n    else:\n        found = located(args.name) or vc.find(args.name, \"sherpa-onnx\")\n        cache = vc.cache().resolve()\n        if not found or not (found.is_symlink() or cache in found.resolve().parents) or \\\n                not str(found.absolute()).startswith(str(vc.cache())):\n            vc.fail(f\"{args.name}: not in the cache {vc.cache()} (shipped and local models are not removed)\")\n        if found.is_dir() and not found.is_symlink():\n            shutil.rmtree(found)\n        else:\n            found.unlink()\n            sidecar = found.with_name(found.name + \".json\")\n            if sidecar.exists() or sidecar.is_symlink():\n                sidecar.unlink()\n        say(f\"removed {found!s}\")\n    return 0\n\n\nif __name__ == \"__main__\":\n    sys.exit(vc.run_cli(main))\n",
+      "mode": "644"
+    },
+    {
+      "write": "libexec/voice_serve.py",
+      "text": "\"\"\"voice-serve: a local OpenAI-compatible speech server on the engines of the toolchain voice (standard library\nHTTP; one model of each kind kept loaded). Bound to 127.0.0.1 unless --host says otherwise.\n\n    voice-serve [--port 8880] [--tts piper] [--stt faster-whisper:base]\n    POST /v1/audio/speech          {\"model\": \"tts-1\" | ENGINE | ENGINE:MODEL, \"input\": TEXT, \"voice\": VOICE,\n                                    \"response_format\": \"mp3|opus|aac|flac|wav|pcm\", \"speed\": 1.0, \"language\": \"de\"}\n    POST /v1/audio/transcriptions  multipart: file, model (\"whisper-1\" | ENGINE | ENGINE:MODEL), language,\n                                    response_format (json|text|srt|vtt|verbose_json), prompt\n    POST /v1/audio/translations    the same, into English\n    GET  /v1/models                the engines and models it can use\n    GET  /health\nENGINE:MODEL - piper:de_DE-thorsten-medium, kokoro, kitten, sherpa:FOLDER, chatterbox,\nfaster-whisper:small, whisper-cpp:base, sherpa:FOLDER, vosk:FOLDER; MODEL may be a path. OpenAI's voice names (alloy,\nnova ...) take the default voice of the text's language.\n\"\"\"\n\nfrom __future__ import annotations\n\nimport argparse\nimport email.parser\nimport email.policy\nimport json\nimport os\nimport sys\nimport tempfile\nimport threading\nimport time\nfrom http.server import BaseHTTPRequestHandler, ThreadingHTTPServer\nfrom pathlib import Path\n\nimport voice_common as vc\nimport voice_engines as ve\nimport voice_models as vm\n\nOPENAI_TTS = (\"tts-1\", \"tts-1-hd\", \"gpt-4o-mini-tts\", \"default\", \"\")\nOPENAI_STT = (\"whisper-1\", \"gpt-4o-transcribe\", \"gpt-4o-mini-transcribe\", \"default\", \"\")\nOPENAI_VOICES = (\"alloy\", \"ash\", \"ballad\", \"coral\", \"echo\", \"fable\", \"nova\", \"onyx\", \"sage\", \"shimmer\", \"verse\",\n                 \"default\")\nTYPES = {\"mp3\": \"audio/mpeg\", \"opus\": \"audio/ogg\", \"aac\": \"audio/aac\", \"flac\": \"audio/flac\", \"wav\": \"audio/wav\",\n         \"pcm\": \"audio/L16\", \"ogg\": \"audio/ogg\"}\nMAX_BODY = 200 << 20\nSETTINGS = {\"tts\": \"piper\", \"stt\": \"faster-whisper:base\", \"key\": None, \"threads\": 2}\n_busy = threading.Semaphore(int(os.environ.get(\"VOICE_SERVE_JOBS\", \"2\")))\n\n\ndef split(spec: str, kinds) -> tuple[str, str | None]:\n    engine, _, model = spec.partition(\":\")\n    if engine not in kinds:  # a bare model or path: the default engine's\n        default_engine, _, _ = SETTINGS[\"tts\" if kinds is not ve.STT_ENGINES else \"stt\"].partition(\":\")\n        return default_engine, spec\n    return engine, model or None\n\n\ndef speech(request: dict) -> tuple[bytes, str]:\n    text = str(request.get(\"input\") or \"\").strip()\n    if not text:\n        vc.fail(\"input: no text\")\n    spec = str(request.get(\"model\") or \"\")\n    spec = SETTINGS[\"tts\"] if spec in OPENAI_TTS else spec\n    engine, model = split(spec, (*ve.TTS_ENGINES, *ve.torch_engines()))\n    voice = request.get(\"voice\")\n    voice = None if voice in OPENAI_VOICES else voice\n    fmt = str(request.get(\"response_format\") or \"mp3\").lower()\n    if fmt not in TYPES:\n        vc.fail(f\"response_format {fmt!s}: one of {', '.join(TYPES)}\")\n    samples, rate, facts = ve.synthesize(text, engine, model, voice, request.get(\"language\"),\n                                         float(request.get(\"speed\") or 1.0), request.get(\"speaker\"), 0.0,\n                                         SETTINGS[\"threads\"], request.get(\"reference\"))\n    log(f\"speech {facts['engine']} {facts['voice']}: {facts['seconds']} s in {facts['took']} s\")\n    return vc.encoded(samples, rate, fmt), TYPES[fmt]\n\n\ndef transcription(fields: dict, upload: bytes, task: str) -> tuple[bytes, str]:\n    spec = fields.get(\"model\", \"\")\n    spec = SETTINGS[\"stt\"] if spec in OPENAI_STT else spec\n    engine, model = split(spec, ve.STT_ENGINES)\n    with tempfile.NamedTemporaryFile(suffix=\"-\" + Path(fields.get(\"filename\") or \"audio\").name) as tmp:\n        tmp.write(upload)\n        tmp.flush()\n        samples = vc.decode(tmp.name)\n    result = ve.recognize(samples, engine, model, fields.get(\"language\") or None, task,\n                          fields.get(\"timestamp_granularities[]\") == \"word\", False, 5, fields.get(\"prompt\"))\n    log(f\"transcription {result['engine']} {result['model']}: {result['duration']} s in {result['took']} s\")\n    fmt = fields.get(\"response_format\") or \"json\"\n    if fmt == \"text\":\n        return (result[\"text\"] + \"\\n\").encode(), \"text/plain; charset=utf-8\"\n    if fmt in (\"srt\", \"vtt\"):\n        import transcribe\n        return transcribe.rendered(result, fmt).encode(), \"text/plain; charset=utf-8\"\n    if fmt == \"verbose_json\":\n        body = {\"task\": task, \"language\": result[\"language\"], \"duration\": result[\"duration\"], \"text\": result[\"text\"],\n                \"segments\": [{\"id\": index, **segment} for index, segment in enumerate(result[\"segments\"])],\n                \"engine\": result[\"engine\"], \"model\": result[\"model\"]}\n        return json.dumps(body, ensure_ascii=False).encode(), \"application/json\"\n    return json.dumps({\"text\": result[\"text\"]}, ensure_ascii=False).encode(), \"application/json\"\n\n\ndef models() -> dict:\n    data = [{\"id\": \"tts-1\", \"object\": \"model\", \"owned_by\": \"voice\", \"default\": SETTINGS[\"tts\"]},\n            {\"id\": \"whisper-1\", \"object\": \"model\", \"owned_by\": \"voice\", \"default\": SETTINGS[\"stt\"]}]\n    data += [{\"id\": engine, \"object\": \"model\", \"owned_by\": \"voice\", \"kind\": \"tts\"}\n             for engine in (*ve.TTS_ENGINES, *ve.torch_engines())]\n    data += [{\"id\": engine, \"object\": \"model\", \"owned_by\": \"voice\", \"kind\": \"stt\"} for engine in ve.STT_ENGINES\n             if engine not in {item[\"id\"] for item in data}]  # sherpa does both: listed once\n    for item in vm.entries():\n        engine = {\"piper\": \"piper\", \"whisper\": \"faster-whisper\", \"whisper-cpp\": \"whisper-cpp\", \"vosk\": \"vosk\",\n                  \"sherpa-onnx\": \"sherpa\"}.get(item[\"kind\"])\n        if engine and (engine != \"sherpa\" or Path(item[\"path\"]).is_dir()):\n            data.append({\"id\": f\"{engine!s}:{item['name']}\", \"object\": \"model\", \"owned_by\": item[\"where\"],\n                         \"path\": item[\"path\"]})\n    return {\"object\": \"list\", \"data\": data}\n\n\ndef log(message: str) -> None:\n    print(f\"voice-serve {time.strftime('%H:%M:%S')} {message!s}\", file=sys.stderr, flush=True)\n\n\ndef form(content_type: str, body: bytes) -> tuple[dict, bytes]:\n    \"\"\"The fields and the uploaded file of a multipart/form-data body.\"\"\"\n    message = email.parser.BytesParser(policy=email.policy.HTTP).parsebytes(\n        b\"Content-Type: \" + content_type.encode() + b\"\\r\\n\\r\\n\" + body)\n    fields, upload = {}, b\"\"\n    for part in message.iter_parts():\n        name = part.get_param(\"name\", header=\"content-disposition\")\n        if part.get_filename() is not None or name == \"file\":\n            upload = part.get_payload(decode=True) or b\"\"\n            fields[\"filename\"] = part.get_filename() or \"audio\"\n        elif name:\n            fields[name] = part.get_content().strip() if part.get_content_maintype() == \"text\" else \\\n                (part.get_payload(decode=True) or b\"\").decode(\"utf-8\", \"replace\").strip()\n    return fields, upload\n\n\nclass Handler(BaseHTTPRequestHandler):\n    server_version = \"voice-serve\"\n\n    def log_message(self, fmt, *args):  # noqa: D102 - quiet: log() says what was done\n        pass\n\n    def answer(self, status: int, body: bytes, content_type: str = \"application/json\") -> None:\n        self.send_response(status)\n        self.send_header(\"Content-Type\", content_type)\n        self.send_header(\"Content-Length\", str(len(body)))\n        self.end_headers()\n        self.wfile.write(body)\n\n    def error(self, status: int, message: str) -> None:\n        self.answer(status, json.dumps({\"error\": {\"message\": message, \"type\": \"invalid_request_error\"}}).encode())\n\n    def allowed(self) -> bool:\n        if SETTINGS[\"key\"] and self.headers.get(\"Authorization\", \"\") != f\"Bearer {SETTINGS['key']}\":\n            self.error(401, \"a key is needed (Authorization: Bearer KEY)\")\n            return False\n        return True\n\n    def do_GET(self):  # noqa: N802 - http.server's name\n        if not self.allowed():\n            return\n        if self.path.rstrip(\"/\") in (\"/v1/models\", \"/models\"):\n            self.answer(200, json.dumps(models()).encode())\n        elif self.path.rstrip(\"/\") in (\"/health\", \"\"):\n            self.answer(200, b'{\"status\": \"ok\"}')\n        else:\n            self.error(404, f\"no {self.path}\")\n\n    def do_POST(self):  # noqa: N802\n        if not self.allowed():\n            return\n        length = int(self.headers.get(\"Content-Length\") or 0)\n        if length > MAX_BODY:\n            self.error(413, \"the body is larger than 200 MiB\")\n            return\n        body = self.rfile.read(length)\n        path = self.path.split(\"?\")[0].rstrip(\"/\")\n        try:\n            with _busy:\n                if path in (\"/v1/audio/speech\", \"/audio/speech\"):\n                    data, content_type = speech(json.loads(body or b\"{}\"))\n                elif path in (\"/v1/audio/transcriptions\", \"/v1/audio/translations\", \"/audio/transcriptions\"):\n                    fields, upload = form(self.headers.get(\"Content-Type\", \"\"), body)\n                    if not upload:\n                        raise vc.Failed(\"file: no audio uploaded\")\n                    data, content_type = transcription(fields, upload,\n                                                       \"translate\" if path.endswith(\"translations\") else \"transcribe\")\n                else:\n                    self.error(404, f\"no {self.path}\")\n                    return\n        except vc.Failed as exc:\n            self.error(400, str(exc))\n            return\n        except (ValueError, KeyError) as exc:\n            self.error(400, f\"bad request: {exc!s}\")\n            return\n        except Exception as exc:  # noqa: BLE001 - the server stays up; the client hears why\n            self.error(500, f\"{type(exc).__name__}: {exc!s}\")\n            return\n        self.answer(200, data, content_type)\n\n\ndef main(argv=None) -> int:\n    parser = argparse.ArgumentParser(prog=\"voice-serve\", description=\"An OpenAI-compatible local speech server.\")\n    parser.add_argument(\"--host\", default=\"127.0.0.1\", help=\"the address to listen on (default 127.0.0.1: only this \"\n                                                            \"sandbox; 0.0.0.0 for others, with --key)\")\n    parser.add_argument(\"--port\", type=int, default=8880)\n    parser.add_argument(\"--tts\", default=\"piper\", help=\"the default for model tts-1: ENGINE[:MODEL]\")\n    parser.add_argument(\"--stt\", default=\"faster-whisper:base\", help=\"the default for model whisper-1: ENGINE[:MODEL]\")\n    parser.add_argument(\"--key\", default=os.environ.get(\"VOICE_SERVE_KEY\"), help=\"require Authorization: Bearer KEY\")\n    parser.add_argument(\"--threads\", type=int, default=2)\n    parser.add_argument(\"--offline\", action=\"store_true\", help=\"never fetch a model\")\n    parser.add_argument(\"--preload\", action=\"store_true\", help=\"load the default models at the start\")\n    args = parser.parse_args(argv)\n    if args.offline:\n        vc.set_offline()\n    SETTINGS.update(tts=args.tts, stt=args.stt, key=args.key, threads=args.threads)\n    if args.preload:\n        speech({\"input\": \"Hallo.\", \"response_format\": \"wav\"})\n        transcription({\"model\": \"\"}, vc.wav_bytes(__import__(\"numpy\").zeros(16000, \"float32\"), 16000), \"transcribe\")\n    server = ThreadingHTTPServer((args.host, args.port), Handler)\n    log(f\"listening on http://{args.host}:{args.port} (tts {args.tts}, stt {args.stt}); OpenAI clients: \"\n        f\"base_url=http://{args.host}:{args.port}/v1\")\n    try:\n        server.serve_forever()\n    except KeyboardInterrupt:\n        pass\n    return 0\n\n\nif __name__ == \"__main__\":\n    sys.exit(vc.run_cli(main))\n",
+      "mode": "644"
+    },
+    {
+      "write": "libexec/voice_common.py",
+      "text": "\"\"\"What say, transcribe, vad, diarize, voice-models and voice-serve share: where the toolchain, the cache and the\nlocal model folders are, finding a model, reading and writing audio.\"\"\"\n\nfrom __future__ import annotations\n\nimport os\nimport shutil\nimport subprocess\nimport sys\nimport tempfile\nfrom pathlib import Path\n\nPREFIX = Path(__file__).resolve().parent.parent  # /opt/toolchains/voice (libexec/..)\nMODELS = PREFIX / \"models\"\nPIPER_VOICES = MODELS / \"piper\"\nWHISPER_BASE = MODELS / \"whisper\" / \"faster-whisper-base\"\nSILERO_VAD = MODELS / \"vad\" / \"silero_vad.onnx\"\nFFMPEG = PREFIX / \"bin\" / \"ffmpeg\"\nTORCH = Path(\"/opt/toolchains/voice-torch\")  # the toolchain voice-torch (Chatterbox), when it is attached too\n# The voice a language gets when only --lang is given.\nDEFAULT_VOICES = {\"de\": \"de_DE-thorsten-medium\", \"en\": \"en_US-ljspeech-medium\"}\n\nos.environ.setdefault(\"HF_HUB_DISABLE_TELEMETRY\", \"1\")\nos.environ.setdefault(\"HF_HUB_DISABLE_IMPLICIT_TOKEN\", \"1\")\nos.environ.setdefault(\"TOKENIZERS_PARALLELISM\", \"false\")\n\n\ndef cache() -> Path:\n    \"\"\"The writable model cache: $VOICE_MODELS (the toolchain sets it to ~/.cache/voice-models).\"\"\"\n    return Path(os.environ.get(\"VOICE_MODELS\") or Path.home() / \".cache\" / \"voice-models\")\n\n\ndef local_dirs() -> list[Path]:\n    \"\"\"$VOICE_MODELS_DIR: folders of the user's own models (a host folder mounted read-only, say), searched before\n    the cache - a colon list.\"\"\"\n    return [Path(part).expanduser() for part in os.environ.get(\"VOICE_MODELS_DIR\", \"\").split(\":\") if part.strip()]\n\n\ndef hf_hub_cache() -> Path:\n    \"\"\"The standard Hugging Face cache ($HF_HUB_CACHE, $HF_HOME/hub, ~/.cache/huggingface/hub): models already there\n    are used without fetching them again.\"\"\"\n    if os.environ.get(\"HF_HUB_CACHE\"):\n        return Path(os.environ[\"HF_HUB_CACHE\"])\n    return Path(os.environ.get(\"HF_HOME\") or Path.home() / \".cache\" / \"huggingface\") / \"hub\"\n\n\ndef search_dirs(kind: str) -> list[Path]:\n    \"\"\"Where a model of KIND (piper, sherpa-onnx, whisper, whisper-cpp, vosk, torch) is looked for, in this order:\n    each local folder (and its KIND subfolder), the cache's KIND folder, the toolchain's own.\"\"\"\n    found = []\n    for folder in local_dirs():\n        found += [folder / kind, folder]\n    found.append(cache() / kind)\n    own = {\"piper\": PIPER_VOICES, \"whisper\": MODELS / \"whisper\", \"whisper-cpp\": MODELS / \"whisper-cpp\",\n           \"vad\": MODELS / \"vad\"}.get(kind)\n    if own:\n        found.append(own)\n    return found\n\n\ndef find(name: str, kind: str, suffixes=(\"\",)) -> Path | None:\n    \"\"\"A model NAME: a path that exists, else NAME (+ a suffix) in search_dirs(KIND).\"\"\"\n    if not name:\n        return None\n    path = Path(name).expanduser()\n    if path.exists():\n        return path\n    for folder in search_dirs(kind):\n        for suffix in suffixes:\n            candidate = folder / (name + suffix)\n            if candidate.exists():\n                return candidate\n    return None\n\n\ndef set_offline() -> None:\n    os.environ[\"VOICE_OFFLINE\"] = \"1\"\n    os.environ[\"HF_HUB_OFFLINE\"] = \"1\"\n\n\ndef offline() -> bool:\n    \"\"\"--offline, VOICE_OFFLINE=1 or HF_HUB_OFFLINE=1: never fetch, use what is here.\"\"\"\n    return any(os.environ.get(name, \"\") not in (\"\", \"0\", \"false\") for name in (\"VOICE_OFFLINE\", \"HF_HUB_OFFLINE\"))\n\n\nclass Failed(Exception):\n    \"\"\"A request that cannot be done: the message says why (voice-serve answers it as an error).\"\"\"\n\n\ndef fail(message: str, status: int = 1):\n    raise Failed(message)\n\n\ndef run_cli(main, argv=None) -> int:\n    \"\"\"MAIN(argv) with a Failed said in one line on stderr (exit 1).\"\"\"\n    try:\n        return main(argv)\n    except Failed as exc:\n        print(f\"{Path(sys.argv[0]).stem.replace('_', '-')}: {exc!s}\", file=sys.stderr)\n        return 1\n    except KeyboardInterrupt:\n        return 130\n\n\ndef decode(path: str, rate: int = 16000):\n    \"\"\"The audio of PATH (any format FFmpeg reads: wav, mp3, ogg, flac, m4a, webm, a video's sound ...) as mono\n    float32 samples at RATE.\"\"\"\n    import numpy as np\n    if not Path(path).is_file():\n        fail(f\"{path!s}: no such file\")\n    try:\n        from faster_whisper.audio import decode_audio  # PyAV: FFmpeg's decoders, resampled\n        return np.asarray(decode_audio(path, sampling_rate=rate), dtype=np.float32)\n    except Exception as exc:  # noqa: BLE001 - say what could not be read\n        fail(f\"{path!s}: cannot read it as audio ({exc!s})\")\n\n\ndef read_audio(path: str, rate: int = 16000):\n    \"\"\"decode(), with \"-\" for standard input.\"\"\"\n    if path != \"-\":\n        return decode(path, rate)\n    with tempfile.NamedTemporaryFile(suffix=\".audio\") as tmp:\n        tmp.write(sys.stdin.buffer.read())\n        tmp.flush()\n        return decode(tmp.name, rate)\n\n\ndef wav_bytes(samples, rate: int) -> bytes:\n    import io\n    import wave\n\n    import numpy as np\n    pcm = (np.clip(np.asarray(samples, dtype=np.float32).reshape(-1), -1.0, 1.0) * 32767).astype(\"<i2\").tobytes()\n    buffer = io.BytesIO()\n    with wave.open(buffer, \"wb\") as out:\n        out.setnchannels(1)\n        out.setsampwidth(2)\n        out.setframerate(rate)\n        out.writeframes(pcm)\n    return buffer.getvalue()\n\n\ndef encoded(samples, rate: int, fmt: str) -> bytes:\n    \"\"\"Mono float samples (-1..1) as FMT: wav, pcm (16-bit little-endian), or anything FFmpeg writes (mp3, opus,\n    ogg, flac, aac, m4a).\"\"\"\n    import numpy as np\n    fmt = fmt.lower()\n    if fmt == \"wav\":\n        return wav_bytes(samples, rate)\n    if fmt == \"pcm\":\n        return (np.clip(np.asarray(samples, dtype=np.float32), -1.0, 1.0) * 32767).astype(\"<i2\").tobytes()\n    with tempfile.TemporaryDirectory(prefix=\"voice-\") as tmp:\n        source, target = Path(tmp, \"audio.wav\"), Path(tmp, \"audio.\" + {\"aac\": \"m4a\", \"opus\": \"ogg\"}.get(fmt, fmt))\n        source.write_bytes(wav_bytes(samples, rate))\n        extra = [\"-c:a\", \"libopus\"] if fmt == \"opus\" else []\n        encode(str(source), str(target), extra)\n        return target.read_bytes()\n\n\ndef write_audio(samples, rate: int, output: str) -> None:\n    \"\"\"Samples to OUTPUT, in the format of its extension (WAV without one); \"-\" writes WAV to stdout.\"\"\"\n    if output == \"-\":\n        sys.stdout.buffer.write(wav_bytes(samples, rate))\n        sys.stdout.buffer.flush()\n        return\n    fmt = Path(output).suffix.lstrip(\".\").lower() or \"wav\"\n    Path(output).write_bytes(encoded(samples, rate, fmt))\n\n\ndef encode(source: str, output: str, extra=()) -> None:\n    ffmpeg = str(FFMPEG) if FFMPEG.exists() else shutil.which(\"ffmpeg\")\n    if not ffmpeg:\n        fail(f\"{output!s}: writing anything but WAV needs ffmpeg\")\n    done = subprocess.run([ffmpeg, \"-hide_banner\", \"-loglevel\", \"error\", \"-nostdin\", \"-y\", \"-i\", source, *extra,\n                           output], capture_output=True, text=True)\n    if done.returncode:\n        fail(f\"{output!s}: ffmpeg could not write it: {done.stderr.strip()[-400:]}\")\n",
+      "mode": "644"
+    },
+    {
+      "write": "libexec/voice_engines.py",
+      "text": "\"\"\"The speech engines of the toolchain voice behind one interface: say, transcribe and voice-serve use it.\n\nText to speech: synthesize(text, engine, model, voice, lang, speed, ...) -> (float32 samples, rate, facts)\n    piper       Piper voices (piper_tts, espeak-ng inside: any language Piper has a voice for)\n    kokoro      Kokoro (sherpa-onnx; English with sherpa-onnx's lexicon)\n    kitten      KittenTTS (sherpa-onnx; English)\n    sherpa      any other sherpa-onnx TTS model folder (VITS, Matcha, MeloTTS ...)\n    chatterbox  ... the PyTorch engines of the toolchain voice-torch, when it is attached (its voice-torch-tts)\n    server      an OpenAI-compatible speech server (--server URL)\nSpeech to text: recognize(samples16k, engine, model, lang, ...) -> {\"language\", \"segments\", \"text\"}\n    faster-whisper  Whisper on CTranslate2 (base in the toolchain; tiny ... large-v3, turbo, distil-*, local folders)\n    whisper-cpp     whisper.cpp (pywhispercpp; ggml files: base fetched on demand, or your own)\n    sherpa          a sherpa-onnx ASR folder: Whisper, Moonshine, SenseVoice, NeMo Parakeet/Canary, Zipformer ...\n    vosk            Vosk (Kaldi) model folders\n    server          an OpenAI-compatible server\nEvery engine takes a local model (a path, or a name found in $VOICE_MODELS_DIR, the cache or the HF cache).\n\"\"\"\n\nfrom __future__ import annotations\n\nimport json\nimport os\nimport re\nimport subprocess\nimport sys\nimport tempfile\nimport threading\nimport time\nimport urllib.error\nimport urllib.request\nimport uuid\nfrom pathlib import Path\n\nimport voice_common as vc\n\nTTS_ENGINES = (\"piper\", \"kokoro\", \"kitten\", \"sherpa\")\nSTT_ENGINES = (\"faster-whisper\", \"whisper-cpp\", \"sherpa\", \"vosk\")\n# Kokoro v0.19 (sherpa-onnx's kokoro-int8-en-v0_19): its voices in the order of voices.bin.\nKOKORO = \"kokoro-int8-en-v0_19\"\nKOKORO_VOICES = (\"af\", \"af_bella\", \"af_nicole\", \"af_sarah\", \"af_sky\", \"am_adam\", \"am_michael\", \"bf_emma\",\n                 \"bf_isabella\", \"bm_george\", \"bm_lewis\")\nKITTEN = \"kitten-nano-en-v0_8-int8\"\nGERMAN = re.compile(r\"[\u00e4\u00f6\u00fc\u00df\u00c4\u00d6\u00dc]|\\b(der|die|das|und|ist|nicht|ich|wir|sie|ein|eine|mit|auf|f\u00fcr|guten|bitte|\"\n                    r\"danke|heute|morgen|hallo|wie|geht|es)\\b\", re.IGNORECASE)\n_loaded: dict = {}\n_lock = threading.Lock()\n\n\ndef guess_language(text: str) -> str:\n    return \"de\" if GERMAN.search(text) else \"en\"\n\n\ndef loaded(key, make):\n    \"\"\"One instance of a model per process (voice-serve answers many requests with it).\"\"\"\n    with _lock:\n        if key not in _loaded:\n            _loaded[key] = make()\n        return _loaded[key]\n\n\n# --- the toolchain voice-torch: its voice-torch-tts ---------------------------------------------------------------\n\n\n_TORCH_ENGINES: list[list[str]] = []\n\n\ndef torch_engines() -> list[str]:\n    \"\"\"The engines voice-torch-tts runs (its --engines); asked once a process.\"\"\"\n    if not _TORCH_ENGINES:\n        runner = vc.TORCH / \"bin\" / \"voice-torch-tts\"\n        done = subprocess.run([str(runner), \"--engines\"], capture_output=True, text=True, timeout=120) \\\n            if runner.exists() else None\n        _TORCH_ENGINES.append(done.stdout.split() if done and done.returncode == 0 else [])\n    return _TORCH_ENGINES[0]\n\n\ndef torch_synthesize(engine, text, model, voice, lang, speed, reference):\n    runner = vc.TORCH / \"bin\" / \"voice-torch-tts\"\n    if not runner.exists():\n        vc.fail(f\"engine {engine!s}: it is in the toolchain voice-torch, which is not attached here \"\n                \"(sandbox-ai toolchain attach RUN voice-torch, or start with --toolchain voice-torch)\")\n    with tempfile.TemporaryDirectory(prefix=\"voice-torch-\") as tmp:\n        out = Path(tmp, \"out.wav\")\n        command = [str(runner), \"--engine\", engine, \"--lang\", lang, \"--speed\", str(speed), \"-o\", str(out)]\n        command += [\"--model\", str(model)] if model else []\n        command += [\"--voice\", voice] if voice else []\n        command += [\"--ref\", str(reference)] if reference else []\n        done = subprocess.run([*command, \"--\", text], capture_output=True, text=True)\n        if done.returncode or not out.exists():\n            vc.fail(f\"engine {engine!s}: {done.stderr.strip()[-600:] or 'no audio'}\")\n        import soundfile as sf\n        samples, rate = sf.read(str(out), dtype=\"float32\", always_2d=False)\n        return samples, rate\n\n\n# --- text to speech -------------------------------------------------------------------------------------------\n\n\ndef piper_voices() -> dict:\n    \"\"\"{name: path of its .onnx}: the toolchain's, the cache's, then the local folders' (the later wins).\"\"\"\n    found = {}\n    for folder in reversed(vc.search_dirs(\"piper\")):\n        if folder.is_dir():\n            for model in sorted(folder.glob(\"*.onnx\")):\n                if model.with_name(model.name + \".json\").is_file():\n                    found[model.stem] = model\n    return found\n\n\ndef sherpa_folder(name: str) -> Path | None:\n    return vc.find(name, \"sherpa-onnx\")\n\n\ndef sherpa_tts_kind(folder: Path) -> str:\n    names = \" \".join(path.name for path in folder.iterdir()).lower()\n    if (folder / \"voices.bin\").exists():\n        return \"kitten\" if \"kitten\" in folder.name.lower() else \"kokoro\"\n    if \"vocos\" in names or \"hifigan\" in names or \"vocoder\" in names:\n        return \"matcha\"\n    return \"vits\"\n\n\ndef choose_tts(engine, model, voice, lang, text):\n    \"\"\"(engine, model path or None, voice) for what was asked.\"\"\"\n    if engine in (None, \"\", \"auto\"):\n        engine = None\n        if model:\n            path = vc.find(str(model), \"piper\", (\"\", \".onnx\")) or vc.find(str(model), \"sherpa-onnx\")\n            if path and path.is_file() and path.suffix == \".onnx\":\n                engine = \"piper\"\n            elif path and path.is_dir():\n                engine = sherpa_tts_kind(path) if any(path.glob(\"*.onnx\")) else None\n            if not engine:\n                vc.fail(f\"model {model!s}: no Piper voice (.onnx + .onnx.json) or sherpa-onnx folder there; give \"\n                        \"--engine for another engine's model\")\n        elif voice in KOKORO_VOICES:\n            engine = \"kokoro\"\n        else:\n            engine = \"piper\"\n    if engine == \"piper\":\n        if model:\n            path = vc.find(str(model), \"piper\", (\"\", \".onnx\"))\n            if not path or path.suffix != \".onnx\" or not path.with_name(path.name + \".json\").is_file():\n                vc.fail(f\"model {model!s}: a Piper voice is NAME.onnx with NAME.onnx.json beside it\")\n            return \"piper\", path, voice\n        voices = piper_voices()\n        if voice and voice not in (\"default\",) and voice in voices:\n            return \"piper\", voices[voice], voice\n        if voice and voice not in (\"default\",) and Path(voice).suffix == \".onnx\" and Path(voice).is_file():\n            return \"piper\", Path(voice), None\n        language = (lang or guess_language(text)).lower().replace(\"-\", \"_\")\n        family = language.split(\"_\")[0]\n        default = vc.DEFAULT_VOICES.get(family)\n        if default in voices and (language == family or default.lower().startswith(language)):\n            return \"piper\", voices[default], None\n        for name, path in voices.items():\n            if name.lower().startswith(language) or name.lower().startswith(family + \"_\"):\n                return \"piper\", path, None\n        if voice and voice != \"default\":\n            vc.fail(f\"no Piper voice {voice!s}: voice-models fetch piper:{voice!s} (names: \"\n                    \"https://huggingface.co/rhasspy/piper-voices), or --model PATH\")\n        vc.fail(f\"no voice for {language!s}: voice-models fetch piper:VOICE (fr_FR-siwis-medium ...), or --model PATH\")\n    if engine in (\"kokoro\", \"kitten\", \"sherpa\", \"vits\", \"matcha\"):\n        default = {\"kokoro\": KOKORO, \"kitten\": KITTEN}.get(engine)\n        folder = sherpa_folder(str(model or default or \"\"))\n        if not folder or not folder.is_dir():\n            what = f\"voice-models fetch {engine!s}-en\" if default else \"voice-models fetch sherpa:tts-models/NAME\"\n            vc.fail(f\"engine {engine!s}: no model {model or default} here - {what!s}, or --model FOLDER\")\n        return (\"sherpa\" if engine == \"sherpa\" else engine), folder, voice\n    return engine, model, voice\n\n\ndef lexicon_for(folder: Path) -> str:\n    own = sorted(folder.glob(\"lexicon*.txt\"))\n    if own:\n        return \",\".join(str(path) for path in own)\n    shared = vc.find(\"lexicon-en-us.txt\", \"sherpa-onnx\")\n    return str(shared) if shared else \"\"\n\n\ndef rules_for(folder: Path) -> str:\n    own = sorted(folder.glob(\"*.fst\"))\n    if own:\n        return \",\".join(str(path) for path in own)\n    shared = vc.find(\"english-tn/english_tn.fst\", \"sherpa-onnx\")\n    return str(shared) if shared else \"\"\n\n\ndef sherpa_tts(kind: str, folder: Path, threads: int):\n    import sherpa_onnx\n\n    def pick(patterns):\n        for pattern in patterns:\n            found = sorted(folder.glob(pattern))\n            if found:\n                return str(found[0])\n        return \"\"\n    model = sherpa_onnx.OfflineTtsModelConfig(num_threads=threads, provider=\"cpu\")\n    tokens, lexicon = str(folder / \"tokens.txt\"), lexicon_for(folder)\n    if kind == \"kokoro\":\n        model.kokoro = sherpa_onnx.OfflineTtsKokoroModelConfig(\n            model=pick([\"model.int8.onnx\", \"model*.onnx\", \"*.onnx\"]), voices=str(folder / \"voices.bin\"),\n            tokens=tokens, lexicon=lexicon)\n    elif kind == \"kitten\":\n        model.kitten = sherpa_onnx.OfflineTtsKittenModelConfig(\n            model=pick([\"model*.onnx\", \"*.onnx\"]), voices=str(folder / \"voices.bin\"), tokens=tokens, lexicon=lexicon)\n    elif kind == \"matcha\":\n        model.matcha = sherpa_onnx.OfflineTtsMatchaModelConfig(\n            acoustic_model=pick([\"model-steps-3.onnx\", \"model*.onnx\"]), vocoder=pick([\"*vocos*.onnx\", \"*hifigan*.onnx\",\n                                                                                      \"*vocoder*.onnx\"]),\n            tokens=tokens, lexicon=lexicon)\n    else:\n        model.vits = sherpa_onnx.OfflineTtsVitsModelConfig(model=pick([\"*.int8.onnx\", \"model*.onnx\", \"*.onnx\"]),\n                                                           tokens=tokens, lexicon=lexicon)\n    config = sherpa_onnx.OfflineTtsConfig(model=model, rule_fsts=rules_for(folder), max_num_sentences=1)\n    if not config.validate():\n        vc.fail(f\"{folder!s}: not a complete sherpa-onnx {kind!s} model (tokens.txt, the .onnx, a lexicon?)\")\n    return sherpa_onnx.OfflineTts(config)\n\n\ndef synthesize(text, engine=None, model=None, voice=None, lang=None, speed=1.0, speaker=None, pause=0.0,\n               threads=2, reference=None):\n    \"\"\"(float32 samples, sample rate, facts) of TEXT.\"\"\"\n    import numpy as np\n    engine, model, voice = choose_tts(engine, model, voice, lang, text)\n    started = time.monotonic()\n    if engine == \"piper\":\n        from piper_tts import PiperVoice, SynthesisConfig\n        piper = loaded((\"piper\", str(model)), lambda: PiperVoice.load(model))\n        chunks = list(piper.synthesize(text, syn_config=SynthesisConfig(speaker_id=speaker, length_scale=1.0 / speed)))\n        rate = chunks[0].sample_rate if chunks else piper.config.sample_rate\n        gap = np.zeros(int(rate * pause), dtype=np.float32)\n        parts = []\n        for index, chunk in enumerate(chunks):\n            parts += [gap] if index and len(gap) else []\n            parts.append(np.asarray(chunk.audio_float_array, dtype=np.float32).reshape(-1))\n        samples = np.concatenate(parts) if parts else np.zeros(0, np.float32)\n        name = Path(model).stem\n    elif engine in (\"kokoro\", \"kitten\", \"sherpa\"):\n        kind = sherpa_tts_kind(model) if engine == \"sherpa\" else engine\n        tts = loaded((\"sherpa-tts\", str(model), threads), lambda: sherpa_tts(kind, model, threads))\n        sid = speaker or 0\n        if engine == \"kokoro\" and voice in KOKORO_VOICES:\n            sid = KOKORO_VOICES.index(voice)\n        generation = __import__(\"sherpa_onnx\").GenerationConfig()\n        generation.sid = int(sid)\n        generation.speed = speed\n        generation.silence_scale = 0.2\n        audio = tts.generate(text, generation)\n        samples, rate = np.asarray(audio.samples, dtype=np.float32), audio.sample_rate\n        name = f\"{model.name}#{sid!s}\"\n    else:\n        samples, rate = torch_synthesize(engine, text, model, voice, lang or guess_language(text), speed, reference)\n        name = str(model or voice or \"default\")\n    took = time.monotonic() - started\n    if not len(samples):\n        vc.fail(\"the engine made no audio of this text\")\n    seconds = len(samples) / rate\n    return samples, rate, {\"engine\": engine, \"voice\": name, \"sample_rate\": rate, \"seconds\": round(seconds, 2),\n                           \"took\": round(took, 2), \"rtf\": round(took / seconds, 3)}\n\n\n# --- speech to text -------------------------------------------------------------------------------------------\n\n\ndef whisper_location(name):\n    \"\"\"The folder of a faster-whisper model NAME: a folder given, the toolchain's base, a local folder, the cache, the\n    standard HF cache - fetched once into the cache unless offline.\"\"\"\n    name = str(name or \"base\")\n    if name in (\"base\", \"whisper-base\", \"faster-whisper-base\", \"whisper-1\"):\n        return str(vc.WHISPER_BASE)\n    found = vc.find(name, \"whisper\", (\"\", f\"/faster-whisper-{name!s}\")) or \\\n        vc.find(f\"faster-whisper-{name!s}\", \"whisper\")\n    if found and found.is_dir():\n        return str(found)\n    from faster_whisper.utils import download_model\n    for cache_dir in (str(vc.cache() / \"whisper\"), None):  # ours, then the standard HF cache\n        try:\n            return download_model(name, cache_dir=cache_dir, local_files_only=True)\n        except Exception:  # noqa: BLE001 - not there\n            pass\n    if vc.offline():\n        vc.fail(f\"Whisper {name!s}: not here, and offline (the toolchain has base)\")\n    print(f\"voice: fetching Whisper {name!s} into {vc.cache() / 'whisper'} (once)\", file=sys.stderr)\n    try:\n        return download_model(name, cache_dir=str(vc.cache() / \"whisper\"))\n    except Exception as exc:  # noqa: BLE001 - say why\n        vc.fail(f\"Whisper {name!s}: could not fetch it ({exc!s}); the toolchain has base\")\n\n\ndef ggml_location(name):\n    \"\"\"A whisper.cpp ggml model: a file given, ggml-NAME.bin in a local folder or the cache, else fetched from\n    huggingface.co/ggerganov/whisper.cpp into the cache (unless offline).\"\"\"\n    name = str(name or \"base\")\n    found = vc.find(name, \"whisper-cpp\", (\"\", \".bin\")) or vc.find(f\"ggml-{name!s}\", \"whisper-cpp\", (\".bin\",))\n    if not found and name == \"base\":  # the toolchain's: base, quantized (q5_1)\n        found = vc.find(\"ggml-base-q5_1.bin\", \"whisper-cpp\")\n    if found and found.is_file():\n        return found\n    if vc.offline() or \"/\" in name:\n        vc.fail(f\"whisper.cpp model {name!s}: not here (a ggml .bin file, or a size: base, small ...)\")\n    import voice_models\n    return voice_models.fetch(f\"whisper-cpp:{name!s}\")\n\n\ndef sherpa_asr(folder: Path, lang, task, threads):\n    import sherpa_onnx\n    files = {path.name: path for path in folder.glob(\"*.onnx\")}\n\n    def pick(*words, required=True):\n        for prefer_int8 in (True, False):\n            for file, path in sorted(files.items()):\n                if all(word in file for word in words) and (\".int8.\" in file) == prefer_int8:\n                    return str(path)\n        if required:\n            vc.fail(f\"{folder!s}: no *{'*'.join(words)}*.onnx\")\n        return \"\"\n    tokens = sorted(folder.glob(\"*tokens.txt\"))\n    tokens = str(tokens[0]) if tokens else \"\"\n    name = folder.name.lower()\n    common = {\"num_threads\": threads, \"provider\": \"cpu\"}\n    if \"whisper\" in name:\n        return sherpa_onnx.OfflineRecognizer.from_whisper(\n            encoder=pick(\"encoder\"), decoder=pick(\"decoder\"), tokens=tokens, language=lang or \"\", task=task, **common)\n    if \"moonshine\" in name:\n        return sherpa_onnx.OfflineRecognizer.from_moonshine(\n            preprocessor=pick(\"preprocess\"), encoder=pick(\"encode\"), uncached_decoder=pick(\"uncached\"),\n            cached_decoder=pick(\"cached_decode\"), tokens=tokens, **common)\n    if \"sense\" in name:\n        return sherpa_onnx.OfflineRecognizer.from_sense_voice(model=pick(\"model\"), tokens=tokens,\n                                                              language=lang or \"auto\", use_itn=True, **common)\n    if \"canary\" in name:\n        return sherpa_onnx.OfflineRecognizer.from_nemo_canary(\n            encoder=pick(\"encoder\"), decoder=pick(\"decoder\"), tokens=tokens, src_lang=lang or \"en\",\n            tgt_lang=(\"en\" if task == \"translate\" else lang or \"en\"), **common)\n    if any(\"joiner\" in file for file in files):\n        return sherpa_onnx.OfflineRecognizer.from_transducer(\n            encoder=pick(\"encoder\"), decoder=pick(\"decoder\"), joiner=pick(\"joiner\"), tokens=tokens,\n            model_type=\"nemo_transducer\" if (\"nemo\" in name or \"parakeet\" in name) else \"\", **common)\n    if \"nemo\" in name or \"parakeet\" in name:\n        return sherpa_onnx.OfflineRecognizer.from_nemo_ctc(model=pick(\"model\"), tokens=tokens, **common)\n    if \"paraformer\" in name:\n        return sherpa_onnx.OfflineRecognizer.from_paraformer(paraformer=pick(\"model\"), tokens=tokens, **common)\n    vc.fail(f\"{folder!s}: which sherpa-onnx model this is shows in its folder name (whisper, moonshine, sense-voice, \"\n            \"canary, parakeet/nemo, zipformer, paraformer)\")\n\n\ndef speech_spans(samples, rate=16000, longest=28.0):\n    \"\"\"[(start, end)] in samples of the speech in SAMPLES (Silero VAD), each at most LONGEST seconds.\"\"\"\n    import sherpa_onnx\n    config = sherpa_onnx.VadModelConfig()\n    config.silero_vad.model = str(vc.SILERO_VAD)\n    config.silero_vad.min_silence_duration = 0.3\n    config.silero_vad.max_speech_duration = longest\n    config.sample_rate = rate\n    detector = sherpa_onnx.VoiceActivityDetector(config, buffer_size_in_seconds=len(samples) / rate + 2)\n    window, spans = config.silero_vad.window_size, []\n    for offset in range(0, len(samples), window):\n        detector.accept_waveform(samples[offset:offset + window])\n        while not detector.empty():\n            spans.append((detector.front.start, detector.front.start + len(detector.front.samples)))\n            detector.pop()\n    detector.flush()\n    while not detector.empty():\n        spans.append((detector.front.start, detector.front.start + len(detector.front.samples)))\n        detector.pop()\n    return spans\n\n\ndef recognize(samples, engine=None, model=None, lang=None, task=\"transcribe\", words=False, vad=False, beam_size=5,\n              prompt=None, threads=0, compute_type=\"int8\"):\n    \"\"\"{\"engine\", \"model\", \"language\", \"segments\": [{\"start\", \"end\", \"text\"[, \"words\"]}], \"text\", \"took\"} of 16 kHz\n    mono float32 SAMPLES.\"\"\"\n    import numpy as np\n    engine = engine or \"faster-whisper\"\n    lang = None if lang in (None, \"\", \"auto\") else lang\n    started = time.monotonic()\n    language, segments = lang, []\n    if engine == \"faster-whisper\":\n        from faster_whisper import WhisperModel\n        location = whisper_location(model)\n        whisper = loaded((\"faster-whisper\", location, threads, compute_type),\n                         lambda: WhisperModel(location, device=\"cpu\", compute_type=compute_type, cpu_threads=threads,\n                                              local_files_only=True))\n        found, info = whisper.transcribe(samples, language=lang, task=task, beam_size=beam_size, vad_filter=vad,\n                                         word_timestamps=words, initial_prompt=prompt,\n                                         condition_on_previous_text=False)\n        for segment in found:\n            item = {\"start\": round(segment.start, 3), \"end\": round(segment.end, 3), \"text\": segment.text.strip()}\n            if words and segment.words:\n                item[\"words\"] = [{\"start\": round(w.start, 3), \"end\": round(w.end, 3), \"word\": w.word.strip(),\n                                  \"probability\": round(w.probability, 3)} for w in segment.words]\n            segments.append(item)\n        language = info.language\n        model = model or \"base\"\n    elif engine == \"whisper-cpp\":\n        from pywhispercpp.model import Model\n        path = ggml_location(model)\n        count = threads or min(8, os.cpu_count() or 4)  # more threads than that only wait on each other\n        whisper = loaded((\"whisper-cpp\", str(path), count),\n                         lambda: Model(str(path), n_threads=count, print_progress=False, print_realtime=False,\n                                       redirect_whispercpp_logs_to=None))\n        language = lang or whisper.auto_detect_language(samples)[0][0]\n        found = whisper.transcribe(samples, language=language, translate=(task == \"translate\"),\n                                   initial_prompt=prompt or \"\")\n        segments = [{\"start\": round(s.t0 / 100, 3), \"end\": round(s.t1 / 100, 3), \"text\": s.text.strip()}\n                    for s in found if s.text.strip()]\n        model = path.name\n    elif engine == \"sherpa\":\n        folder = vc.find(str(model or \"\"), \"sherpa-onnx\")\n        if not folder or not folder.is_dir():\n            vc.fail(f\"engine sherpa: no model folder {model or '(none given)'} - voice-models fetch \"\n                    \"sherpa:asr-models/NAME.tar.bz2, or --model FOLDER\")\n        recognizer = loaded((\"sherpa-asr\", str(folder), lang, task, threads),\n                            lambda: sherpa_asr(folder, lang, task, threads or 2))\n        for start, end in (speech_spans(samples) if len(samples) > 16000 * 28 or vad else [(0, len(samples))]):\n            stream = recognizer.create_stream()\n            stream.accept_waveform(16000, samples[start:end])\n            recognizer.decode_stream(stream)\n            text = stream.result.text.strip()\n            if text:\n                segments.append({\"start\": round(start / 16000, 3), \"end\": round(end / 16000, 3), \"text\": text})\n            language = language or (getattr(stream.result, \"lang\", \"\") or \"\").strip(\"<|>\") or None\n        model = folder.name\n    elif engine == \"vosk\":\n        import vosk\n        vosk.SetLogLevel(-1)\n        folder = vc.find(str(model or \"\"), \"vosk\")\n        if not folder and not model:\n            for name in (f\"vosk-model-small-{'de-0.15' if lang == 'de' else 'en-us-0.15'}\",):\n                folder = vc.find(name, \"vosk\")\n        if not folder or not folder.is_dir():\n            vc.fail(f\"engine vosk: no model {model or ''} here - voice-models fetch vosk:vosk-model-small-de-0.15 \"\n                    \"(or -en-us-0.15), or --model FOLDER\")\n        kaldi = loaded((\"vosk\", str(folder)), lambda: vosk.Model(str(folder)))\n        recognizer = vosk.KaldiRecognizer(kaldi, 16000)\n        recognizer.SetWords(True)\n        pcm = (np.clip(samples, -1, 1) * 32767).astype(\"<i2\").tobytes()\n        results = []\n        for offset in range(0, len(pcm), 8000):\n            if recognizer.AcceptWaveform(pcm[offset:offset + 8000]):\n                results.append(json.loads(recognizer.Result()))\n        results.append(json.loads(recognizer.FinalResult()))\n        for result in results:\n            found = result.get(\"result\") or []\n            if result.get(\"text\"):\n                item = {\"start\": round(found[0][\"start\"], 3) if found else 0.0,\n                        \"end\": round(found[-1][\"end\"], 3) if found else 0.0, \"text\": result[\"text\"]}\n                if words:\n                    item[\"words\"] = [{\"start\": w[\"start\"], \"end\": w[\"end\"], \"word\": w[\"word\"],\n                                      \"probability\": round(w.get(\"conf\", 1.0), 3)} for w in found]\n                segments.append(item)\n        model = folder.name\n    else:\n        vc.fail(f\"no speech-to-text engine {engine!s}: {', '.join(STT_ENGINES)} (or --server URL)\")\n    took = time.monotonic() - started\n    seconds = len(samples) / 16000\n    return {\"engine\": engine, \"model\": str(model), \"language\": language, \"duration\": round(seconds, 2),\n            \"took\": round(took, 2), \"rtf\": round(took / seconds, 3) if seconds else None,\n            \"text\": \" \".join(s[\"text\"] for s in segments).strip(), \"segments\": segments}\n\n\n# --- an OpenAI-compatible speech server elsewhere ------------------------------------------------------------------\n\n\ndef _post(url, body, content_type, timeout=600):\n    request = urllib.request.Request(url, data=body, method=\"POST\", headers={\"Content-Type\": content_type})\n    key = os.environ.get(\"VOICE_SERVER_KEY\")\n    if key:\n        request.add_header(\"Authorization\", f\"Bearer {key!s}\")\n    try:\n        with urllib.request.urlopen(request, timeout=timeout) as answer:  # noqa: S310 - the URL the user gave\n            return answer.read(), answer.headers.get(\"Content-Type\", \"\")\n    except urllib.error.HTTPError as exc:\n        vc.fail(f\"{url!s}: HTTP {exc.code!s} {exc.read()[:400].decode('utf-8', 'replace')}\")\n    except OSError as exc:\n        vc.fail(f\"{url!s}: {getattr(exc, 'reason', None) or exc} (a port of the host needs sandbox-ai's \"\n                \"--allow-host-port PORT, or the mode open)\")\n\n\ndef server_speech(server, text, model=None, voice=None, fmt=\"wav\", speed=1.0, lang=None) -> bytes:\n    body = {\"model\": model or \"tts-1\", \"input\": text, \"voice\": voice or \"default\", \"response_format\": fmt,\n            \"speed\": speed}\n    if lang:\n        body[\"language\"] = lang\n    data, _ = _post(server.rstrip(\"/\") + \"/v1/audio/speech\", json.dumps(body).encode(), \"application/json\")\n    return data\n\n\ndef multipart(fields: dict, files: dict) -> tuple[bytes, str]:\n    boundary = uuid.uuid4().hex\n    parts = []\n    for name, value in fields.items():\n        parts.append(f'--{boundary!s}\\r\\nContent-Disposition: form-data; name=\"{name!s}\"\\r\\n\\r\\n{value!s}\\r\\n'.encode())\n    for name, (filename, data) in files.items():\n        parts.append(f'--{boundary!s}\\r\\nContent-Disposition: form-data; name=\"{name!s}\"; filename=\"{filename!s}\"\\r\\n'\n                     f\"Content-Type: application/octet-stream\\r\\n\\r\\n\".encode() + data + b\"\\r\\n\")\n    parts.append(f\"--{boundary!s}--\\r\\n\".encode())\n    return b\"\".join(parts), f\"multipart/form-data; boundary={boundary!s}\"\n\n\ndef server_transcription(server, path, model=None, lang=None, fmt=\"verbose_json\", prompt=None, task=\"transcribe\"):\n    fields = {\"model\": model or \"whisper-1\", \"response_format\": fmt}\n    if lang:\n        fields[\"language\"] = lang\n    if prompt:\n        fields[\"prompt\"] = prompt\n    body, content_type = multipart(fields, {\"file\": (Path(path).name, Path(path).read_bytes())})\n    endpoint = \"/v1/audio/translations\" if task == \"translate\" else \"/v1/audio/transcriptions\"\n    data, _ = _post(server.rstrip(\"/\") + endpoint, body, content_type)\n    return data\n",
+      "mode": "644"
+    },
+    {
+      "write": "README.md",
+      "text": "# The toolchain voice\n\nSpeech apps on the CPU, offline: text to speech, speech to text, voice activity detection, who spoke when, and a\nlocal OpenAI-compatible speech server. All in `/opt/toolchains/voice` (read-only). Models you fetch or import go to\n`~/.cache/voice-models` (`$VOICE_MODELS`). Nothing is fetched unless you ask for a model that is not here. No\ntelemetry, no update check. Needs the toolchain `python` (3.14); its libraries are on `PYTHONPATH` for `python3`.\n\n## Engines\n\n| | engine | here | on demand (`voice-models fetch`) |\n|---|---|---|---|\n| TTS | `piper` (piper-tts, espeak-ng inside) | Thorsten (de), LJSpeech (en) | any rhasspy/piper-voices voice |\n| TTS | `kokoro` (sherpa-onnx) | | `kokoro-en`: 11 English voices |\n| TTS | `kitten` (sherpa-onnx, KittenTTS) | | `kitten-en`: 8 English voices |\n| TTS | `sherpa`: any sherpa-onnx VITS/Matcha/Kokoro folder | | `sherpa:tts-models/FILE` |\n| TTS | `chatterbox` (voice cloning, 23 languages incl. German), `chatterbox-turbo` (English, faster) | the toolchain `voice-torch` | weights on first use (~3 GB a model) |\n| STT | `faster-whisper` (default) | Whisper base | `whisper:tiny/small/medium/large-v3/turbo/distil-large-v3` |\n| STT | `whisper-cpp` (pywhispercpp) | ggml base q5_1 | `whisper-cpp:SIZE` |\n| STT | `sherpa`: Whisper, Moonshine, SenseVoice, Parakeet, Canary, Zipformer, Paraformer | | `canary`, `parakeet`, `moonshine-en`, `sensevoice`, `sherpa:asr-models/FILE` |\n| STT | `vosk` | | `vosk-de`, `vosk-en` |\n| VAD | Silero (sherpa-onnx) | yes | |\n| who spoke when | pyannote 3.0 + 3D-Speaker (sherpa-onnx) | | `diarization` |\n\n## Commands\n\n```bash\nsay \"Hello there.\"                                  # -> say.wav (language guessed: German or English)\nsay -l de -o gruss.wav \"Guten Morgen, wie geht es dir?\"   # Thorsten (German)\nsay -l en -o hi.mp3 --speed 1.1 \"Speech, offline.\"  # LJSpeech; .mp3/.ogg/.opus/.flac/.m4a via FFmpeg\nsay -e kokoro -v af_bella \"Hi there.\"               # another engine (after: voice-models fetch kokoro-en)\nsay -e chatterbox -l de --ref me.wav -o me.wav \"Hallo, das bin ich.\"   # clone a voice (5-10 s reference)\nsay -f chapter.txt --pause 0.4 -o chapter.ogg       # a text file, a pause after each sentence\necho \"Text\" | say -l en -o - > out.wav              # WAV on stdout\nsay --list ; say --json ...                         # the voices; {\"seconds\", \"took\", \"rtf\", ...} on stdout\n\ntranscribe talk.wav                                 # text on stdout, language detected (faster-whisper base)\ntranscribe -l de -f srt -o talk.srt talk.mp3        # -f txt|srt|vtt|json|tsv|all\ntranscribe -f json --words a.ogg                    # segments + word times\ntranscribe --vad long-recording.m4a                 # skip silence first\ntranscribe -m small -l de talk.wav                  # a larger model (fetched once into the cache)\ntranscribe -e whisper-cpp talk.wav                  # whisper.cpp; -e vosk -l de; -e sherpa -m canary-folder\ntranscribe --task translate interview.wav           # into English\ntranscribe -f srt -o subs/ *.mp4                    # many files: subs/NAME.srt\n\nvad talk.wav                                        # speech segments: start end (s), then a summary\nvad --json talk.wav ; vad --split parts/ talk.wav ; vad --trim speech.wav talk.wav\ndiarize --transcribe --speakers 2 meeting.wav       # who spoke when, with each turn's text; --json\n\npiper -m de_DE-thorsten-medium -f out.wav -- \"Hallo\"   # Piper's own command line\nsherpa-onnx-offline --help ...                      # sherpa-onnx's programs (14, all sherpa-onnx-*)\nffmpeg / ffprobe                                    # FFmpeg 9.1: convert, resample, loudnorm, silenceremove ...\n```\n\n`say` and `transcribe` print the time and RTF (seconds of work per second of audio; < 1 is faster than real time)\non stderr. Kokoro and Kitten read English through a lexicon: words not in it are skipped.\n\n## Models: shipped, fetched, your own\n\n```bash\nvoice-models list                    # shipped, local ($VOICE_MODELS_DIR), fetched, HF cache, fetchable - with paths\nvoice-models fetch whisper:small kokoro-en piper:en_GB-alba-medium hf:OWNER/REPO\nvoice-models import ~/models/my-voice.onnx          # link into the cache (--copy to copy, --as NAME)\nvoice-models path NAME ; voice-models remove NAME   # remove: the cache only\n```\n\nYour own models, without fetching anything:\n\n- `--model PATH` on `say`, `transcribe`, `diarize`: a Piper `.onnx` (with its `.onnx.json` beside it), a sherpa-onnx\n  folder, a CTranslate2 Whisper folder, a ggml `.bin`, a Vosk folder, a Hugging Face folder, a voice-torch\n  checkpoint; `say --ref voice.wav` for a reference recording (cloning engines).\n- `VOICE_MODELS_DIR=/mnt/models:/other` (a colon list) is searched before the cache, by name: `say -m my-voice`\n  finds `/mnt/models/piper/my-voice.onnx` or `/mnt/models/my-voice.onnx`; kinds are `piper`, `whisper`,\n  `whisper-cpp`, `vosk`, `sherpa-onnx`, `torch`, `references`. A read-only host folder mounted into the sandbox works.\n- The standard Hugging Face cache (`$HF_HOME`, `~/.cache/huggingface/hub`) is used as it is, no second download.\n- `--offline` (or `VOICE_OFFLINE=1` / `HF_HUB_OFFLINE=1`) never touches the network: a missing model is an error.\n\nFetching reaches huggingface.co, *.hf.co, github.com, release-assets.githubusercontent.com and alphacephei.com (the\ntoolchain names them). Check a voice's MODEL_CARD before you pass its audio on: some Piper voices are\nnon-commercial or of unclear licence. Shipped: Thorsten (CC0 data, rdh base CC0), LJSpeech (public domain),\nWhisper base (MIT), Silero VAD (MIT).\n\n## Server\n\n```bash\nvoice-serve                       # 127.0.0.1:8880; --port, --tts ENGINE[:MODEL], --stt ENGINE[:MODEL], --preload\nvoice-serve --host 0.0.0.0 --key SECRET             # for others: Authorization: Bearer SECRET\ncurl -s localhost:8880/v1/audio/speech -H 'Content-Type: application/json' \\\n  -d '{\"model\":\"tts-1\",\"input\":\"Hallo Welt.\",\"voice\":\"alloy\",\"response_format\":\"mp3\"}' -o hallo.mp3\ncurl -s localhost:8880/v1/audio/transcriptions -F file=@hallo.mp3 -F model=whisper-1 -F response_format=srt\ncurl -s localhost:8880/v1/models                    # engines and models; also /v1/audio/translations, /health\n```\n\n`model` is `tts-1`/`whisper-1` (the defaults) or `ENGINE[:MODEL]` (`kokoro`, `piper:de_DE-thorsten-medium`,\n`whisper-cpp:base`, `vosk:vosk-model-small-de-0.15`, a path); `voice` is a voice of the engine, OpenAI's names\n(alloy, nova ...) take the default voice of the text's language. OpenAI clients work with\n`base_url=\"http://127.0.0.1:8880/v1\"`. `VOICE_SERVE_JOBS` (2) limits parallel jobs.\n\nClients: `say --server URL ...` and `transcribe --server URL ...` use any OpenAI-compatible speech server\n(`VOICE_SERVER_KEY` for its key). A server on the host (e.g. a GPU box) needs the sandbox started with\n`sandbox-ai ... --allow-host-port PORT` (or mode open); otherwise the connection is refused.\n\n## Python\n\n```python\n# Text to speech: Piper (any language with a Piper voice)\nimport wave\nfrom piper_tts import PiperVoice, SynthesisConfig\nvoice = PiperVoice.load(\"/opt/toolchains/voice/models/piper/de_DE-thorsten-medium.onnx\")\nwith wave.open(\"hallo.wav\", \"wb\") as out:\n    voice.synthesize_wav(\"Hallo Welt, das ist ein Test.\", out, syn_config=SynthesisConfig(length_scale=1.0))\nfor chunk in voice.synthesize(\"Ein Satz. Noch einer.\"):   # streaming: one chunk a sentence\n    chunk.audio_float_array, chunk.sample_rate\n\n# Speech to text: faster-whisper (pass a file path or a 16 kHz float32 array)\nfrom faster_whisper import WhisperModel\nmodel = WhisperModel(\"/opt/toolchains/voice/models/whisper/faster-whisper-base\", device=\"cpu\", compute_type=\"int8\")\nsegments, info = model.transcribe(\"hallo.wav\", beam_size=5, vad_filter=True, word_timestamps=True)\nprint(info.language, [(s.start, s.end, s.text) for s in segments])\n\n# All engines through the toolchain's own layer (what say/transcribe use)\nimport sys; sys.path.insert(0, \"/opt/toolchains/voice/libexec\")\nimport voice_engines as ve, voice_common as vc\nsamples, rate, facts = ve.synthesize(\"Hello.\", \"kokoro\", None, \"af_bella\", \"en\", 1.0, None, 0.0, 2, None)\nvc.write_audio(samples, rate, \"hello.mp3\")\n\n# Voice activity detection: sherpa-onnx (Silero)\nimport sherpa_onnx\nfrom faster_whisper.audio import decode_audio          # any format -> float32 mono at 16 kHz (PyAV)\nsamples = decode_audio(\"talk.mp3\", sampling_rate=16000)\nconfig = sherpa_onnx.VadModelConfig()\nconfig.silero_vad.model = \"/opt/toolchains/voice/models/vad/silero_vad.onnx\"\nconfig.sample_rate = 16000\nvad = sherpa_onnx.VoiceActivityDetector(config, buffer_size_in_seconds=60)\nfor i in range(0, len(samples), 512):\n    vad.accept_waveform(samples[i:i + 512])\n    while not vad.empty():\n        print(vad.front.start / 16000, len(vad.front.samples) / 16000); vad.pop()\n\n# whisper.cpp: from pywhispercpp.model import Model; Vosk: import vosk; audio files: soundfile, numpy, av\n```\n\nsherpa-onnx (`import sherpa_onnx`) also does streaming ASR, keyword spotting, language identification,\npunctuation, audio tagging and denoising - see https://k2-fsa.github.io/sherpa/onnx/. Its C API\n(`python/sherpa_onnx/include`, `python/sherpa_onnx/lib/libsherpa-onnx-c-api.so`) serves C, Go, Rust ... apps.\nsherpa-onnx 2.x has no espeak-ng: its Piper/Kokoro voices need a lexicon; for other languages use `piper`.\n\n## Chatterbox (PyTorch): the toolchain voice-torch\n\n`say -e chatterbox` / `-e chatterbox-turbo` (and voice-serve with `model=chatterbox`) work when the toolchain\n`voice-torch` is attached too (`--toolchain voice-torch`): Resemble AI's Chatterbox on PyTorch's CPU build, voice\ncloning with `--ref`, 23 languages. `voice-torch-help` says more. It is a toolchain of its own because sandbox-ai\ntakes at most 64 sources an entry (voice has 56, Chatterbox needs 64 wheels of its own) and its pins differ.\n\n## Not here, and why\n\n- Licence forbids passing them on or commercial use: Coqui XTTS (CPML), F5-TTS (CC-BY-NC), Fish Speech\n  (CC-BY-NC-SA), Spark-TTS (CC-BY-NC-SA), Meta MMS-TTS (CC-BY-NC).\n- Too big or GPU-bound on a CPU: Orpheus (3B), Dia (1.6B), Sesame CSM (gated), Zonos (mamba kernels), Bark,\n  CosyVoice; Parler-TTS and StyleTTS2 pin old libraries. Fetch them yourself in a venv if needed.\n- Sherpa-onnx's own Thorsten voices: fine-tuned from lessac (unclear licence); rhasspy's CC0 retrained one is here.\n- Playing audio: no sound device in a sandbox; write files.\n",
+      "mode": "644"
+    },
+    {
+      "write": "bin/say",
+      "text": "#!/bin/sh\n# sandbox-ai-mcp toolchain voice: say on the toolchain python 3.14 (the libraries of voice are built for 3.14).\nP={prefix}\nPY=/opt/toolchains/python/bin/python3.14\nif [ ! -x \"$PY\" ]; then\n  echo \"say: needs the toolchain python 3.14 (attached with voice; the libraries of voice are built for 3.14)\" >&2\n  exit 127\nfi\nPYTHONPATH=$P/python\nexport PYTHONPATH\nexec \"$PY\" -s \"$P/libexec/say.py\" \"$@\"\n",
+      "mode": "755"
+    },
+    {
+      "write": "bin/transcribe",
+      "text": "#!/bin/sh\n# sandbox-ai-mcp toolchain voice: transcribe on the toolchain python 3.14 (the libraries of voice are built for 3.14).\nP={prefix}\nPY=/opt/toolchains/python/bin/python3.14\nif [ ! -x \"$PY\" ]; then\n  echo \"transcribe: needs the toolchain python 3.14 (attached with voice; the libraries of voice are built for 3.14)\" >&2\n  exit 127\nfi\nPYTHONPATH=$P/python\nexport PYTHONPATH\nexec \"$PY\" -s \"$P/libexec/transcribe.py\" \"$@\"\n",
+      "mode": "755"
+    },
+    {
+      "write": "bin/vad",
+      "text": "#!/bin/sh\n# sandbox-ai-mcp toolchain voice: vad on the toolchain python 3.14 (the libraries of voice are built for 3.14).\nP={prefix}\nPY=/opt/toolchains/python/bin/python3.14\nif [ ! -x \"$PY\" ]; then\n  echo \"vad: needs the toolchain python 3.14 (attached with voice; the libraries of voice are built for 3.14)\" >&2\n  exit 127\nfi\nPYTHONPATH=$P/python\nexport PYTHONPATH\nexec \"$PY\" -s \"$P/libexec/vad.py\" \"$@\"\n",
+      "mode": "755"
+    },
+    {
+      "write": "bin/diarize",
+      "text": "#!/bin/sh\n# sandbox-ai-mcp toolchain voice: diarize on the toolchain python 3.14 (the libraries of voice are built for 3.14).\nP={prefix}\nPY=/opt/toolchains/python/bin/python3.14\nif [ ! -x \"$PY\" ]; then\n  echo \"diarize: needs the toolchain python 3.14 (attached with voice; the libraries of voice are built for 3.14)\" >&2\n  exit 127\nfi\nPYTHONPATH=$P/python\nexport PYTHONPATH\nexec \"$PY\" -s \"$P/libexec/diarize.py\" \"$@\"\n",
+      "mode": "755"
+    },
+    {
+      "write": "bin/voice-models",
+      "text": "#!/bin/sh\n# sandbox-ai-mcp toolchain voice: voice-models on the toolchain python 3.14 (the libraries of voice are built for 3.14).\nP={prefix}\nPY=/opt/toolchains/python/bin/python3.14\nif [ ! -x \"$PY\" ]; then\n  echo \"voice-models: needs the toolchain python 3.14 (attached with voice; the libraries of voice are built for 3.14)\" >&2\n  exit 127\nfi\nPYTHONPATH=$P/python\nexport PYTHONPATH\nexec \"$PY\" -s \"$P/libexec/voice_models.py\" \"$@\"\n",
+      "mode": "755"
+    },
+    {
+      "write": "bin/voice-serve",
+      "text": "#!/bin/sh\n# sandbox-ai-mcp toolchain voice: voice-serve on the toolchain python 3.14 (the libraries of voice are built for 3.14).\nP={prefix}\nPY=/opt/toolchains/python/bin/python3.14\nif [ ! -x \"$PY\" ]; then\n  echo \"voice-serve: needs the toolchain python 3.14 (attached with voice; the libraries of voice are built for 3.14)\" >&2\n  exit 127\nfi\nPYTHONPATH=$P/python\nexport PYTHONPATH\nexec \"$PY\" -s \"$P/libexec/voice_serve.py\" \"$@\"\n",
+      "mode": "755"
+    },
+    {
+      "write": "bin/piper",
+      "text": "#!/bin/sh\n# sandbox-ai-mcp toolchain voice: Piper's own command line (python3 -m piper_tts) on the toolchain python 3.14.\n# Its voices: {prefix}/models/piper (piper -m de_DE-thorsten-medium finds them) and ~/.cache/voice-models/piper.\nP={prefix}\nPY=/opt/toolchains/python/bin/python3.14\nif [ ! -x \"$PY\" ]; then\n  echo \"piper: needs the toolchain python 3.14 (attached with voice; the libraries of voice are built for 3.14)\" >&2\n  exit 127\nfi\nPYTHONPATH=$P/python\nexport PYTHONPATH\nexec \"$PY\" -s -m piper_tts --data-dir \"$P/models/piper\" --data-dir \"${VOICE_MODELS:-$HOME/.cache/voice-models}/piper\" \"$@\"\n",
+      "mode": "755"
+    },
+    {
+      "write": "bin/voice-help",
+      "text": "#!/bin/sh\n# sandbox-ai-mcp toolchain voice: how to use it\nexec cat {prefix}/README.md\n",
+      "mode": "755"
+    },
+    {
+      "write": "NOTICE.txt",
+      "text": "The toolchain voice, as sandbox-ai-mcp builds it: each component below is the upstream release unchanged,\npinned by its hash in the entry's \"sources\". Licence texts: licenses/, python/*.dist-info, ffmpeg/LICENSE.txt,\nthe MODEL_CARD beside each voice (models/piper).\n\nModels (models/):\n  piper/de_DE-thorsten-medium        Piper voice by Thorsten Mueller's Thorsten-Voice dataset (CC0), retrained\n                                     from the rdh base voice (CC0); rhasspy/piper-voices (MIT repository)\n  piper/en_US-ljspeech-medium        Piper voice of the LJ Speech dataset (public domain), trained from scratch\n  whisper/faster-whisper-base        OpenAI Whisper base (MIT), converted to CTranslate2 by SYSTRAN (MIT)\n  whisper-cpp/ggml-base-q5_1.bin     OpenAI Whisper base (MIT) in whisper.cpp's ggml format (whisper.cpp, MIT)\n  vad/silero_vad.onnx                Silero VAD (MIT), as the sherpa-onnx project publishes it\n\nFFmpeg n9.1-7-gb19b76de55 (autobuild-2026-11-30-12-45 of github.com/BtbN/FFmpeg-Builds, GPL variant):\n                                     GPL-3.0-or-later (with x264, x265, LAME, Opus, Vorbis ...)\n                                     source: https://github.com/BtbN/FFmpeg-Builds and https://ffmpeg.org\nsherpa-onnx programs (sherpa-onnx/bin, the wheel sherpa-onnx-bin 2.0.4): Apache-2.0\n\nThe Python libraries (python/), wheels of PyPI:\n  anyio 4.16.0                          MIT\n  av 18.1.1                             BSD-3-Clause\n  certifi 2026.11.20                    Mozilla Public License 2.0 (MPL 2.0)\n  cffi 2.1.1                            MIT-0\n  charset-normalizer 3.5.3              MIT\n  click 8.5.1                           BSD-3-Clause\n  ctranslate2 4.9.3                     MIT\n  faster-whisper 1.2.1                  MIT License\n  filelock 4.5.3                        MIT\n  flatbuffers 26.12.11                  Apache 2.0\n  fsspec 2026.9.0                       BSD-3-Clause\n  h11 0.16.0                            MIT License\n  httpcore2 2.18.1                      BSD-3-Clause\n  httpx2 2.18.1                         BSD-3-Clause\n  huggingface-hub 2.7.0                 Apache Software License\n  idna 3.22                             BSD-3-Clause\n  numpy 2.5.5                           BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0\n  onnxruntime 1.32.0                    MIT License\n  packaging 26.4                        Apache-2.0 OR BSD-2-Clause\n  pathvalidate 3.3.1                    MIT License\n  piper-tts 1.9.1                       GPL-3.0-or-later\n  platformdirs 4.14.10                  MIT\n  protobuf 7.37.0                       BSD-3-Clause\n  pycparser 3.12                        BSD-3-Clause\n  pywhispercpp 1.5.1                    MIT\n  pyyaml 6.0.4                          MIT License\n  requests 2.34.2                       Apache Software License\n  sherpa-onnx 2.0.4                     Apache licensed, as found in the LICENSE file\n  sherpa-onnx-core 2.0.4                Apache-2.0\n  soundfile 0.14.0                      BSD License\n  tokenizers 0.23.3                     Apache Software License\n  tqdm 4.70.1                           MPL-2.0 AND MIT\n  truststore 0.10.5                     MIT\n  typing-extensions 4.16.0              PSF-2.0\n  urllib3 2.8.0                         MIT\n  vosk 0.3.45                           Apache Software License\n  (piper-tts carries espeak-ng, GPL-3.0-or-later, and its data; PyAV carries FFmpeg's libraries, LGPL;\n   sherpa-onnx-core and onnxruntime carry ONNX Runtime, MIT)\n\nsrt 3.5.3 (python/srt.py, from its PyPI sdist - it has no wheel): MIT, licenses/srt\n\nFetched on demand (voice-models fetch, into ~/.cache/voice-models; each under its own licence, which\nvoice-models list shows): Kokoro (Apache-2.0), KittenTTS (Apache-2.0), more Piper voices, Whisper sizes, Moonshine\n(MIT), SenseVoice, NVIDIA Parakeet and Canary (CC-BY-4.0), Vosk models (Apache-2.0), pyannote segmentation 3.0\n(MIT) with 3D-Speaker embeddings (Apache-2.0) for diarize. Chatterbox (PyTorch): the toolchain voice-torch.\nLeft out for their licences: Coqui XTTS (CPML), F5-TTS (CC-BY-NC), Fish Speech (CC-BY-NC-SA), Spark-TTS\n(CC-BY-NC-SA), MMS-TTS (CC-BY-NC).\n",
+      "mode": "644"
+    }
+  ],
+  "smoke": [
+    {
+      "run": "ffmpeg -hide_banner -version | head -n 1; sherpa-onnx-version 2>&1 | head -n 3",
+      "expect": "ffmpeg version n9.1-7-gb19b76de55"
+    },
+    {
+      "run": "voice-help | head -n 1",
+      "expect": "# The toolchain voice"
+    },
+    {
+      "run": "say -l de -o de.wav 'Guten Morgen, wie geht es dir heute?' && transcribe -l de de.wav",
+      "expect": "Morgen"
+    },
+    {
+      "run": "say -l en -o en.mp3 'Speech synthesis and recognition work offline.' && ffprobe -v error -show_entries stream=codec_name -of csv=p=0 en.mp3 && transcribe -f srt en.mp3",
+      "expect": "offline"
+    },
+    {
+      "run": "say -l en -o a.wav 'First sentence.' && say -l en -o b.wav 'Second sentence.' && ffmpeg -hide_banner -loglevel error -f lavfi -t 2 -i anullsrc=r=22050:cl=mono silence.wav && ffmpeg -hide_banner -loglevel error -i silence.wav -i a.wav -i silence.wav -i b.wav -i silence.wav -filter_complex concat=n=5:v=0:a=1 gaps.wav && vad gaps.wav",
+      "expect": "speech segments"
+    },
+    {
+      "run": "transcribe -e whisper-cpp -l de de.wav",
+      "expect": "Morgen"
+    },
+    {
+      "run": "mkdir -p mine/piper && cp /opt/toolchains/voice/models/piper/en_US-ljspeech-medium.onnx mine/piper/my-voice.onnx && cp /opt/toolchains/voice/models/piper/en_US-ljspeech-medium.onnx.json mine/piper/my-voice.onnx.json && VOICE_MODELS_DIR=$PWD/mine say --offline -m my-voice -o mine.wav 'A voice of my own.' && transcribe --offline -l en mine.wav",
+      "expect": "voice of my own"
+    },
+    {
+      "files": {
+        "serve.py": "import json, subprocess, time, urllib.request\nserver = subprocess.Popen(['voice-serve', '--port', '18899'])\nopen('serve.pid', 'w').write(str(server.pid))\nfor _ in range(120):\n    try:\n        urllib.request.urlopen('http://127.0.0.1:18899/health', timeout=2).read()\n        break\n    except OSError:\n        time.sleep(1)\nbody = json.dumps({'model': 'tts-1', 'input': 'Hello from the speech server.', 'voice': 'alloy',\n                   'response_format': 'wav'}).encode()\nrequest = urllib.request.Request('http://127.0.0.1:18899/v1/audio/speech', body,\n                                 {'Content-Type': 'application/json'})\nwith urllib.request.urlopen(request, timeout=300) as answer:\n    open('served.wav', 'wb').write(answer.read())\n    print('speech:', answer.status, answer.headers['Content-Type'])\n"
+      },
+      "run": "python3 serve.py && transcribe --server http://127.0.0.1:18899 -l en served.wav; kill $(cat serve.pid)",
+      "expect": "speech server"
+    },
+    {
+      "files": {
+        "roundtrip.py": "import time, wave\nimport numpy as np\nfrom piper_tts import PiperVoice, SynthesisConfig\nfrom faster_whisper import WhisperModel\nimport os\nprefix = '/opt/toolchains/voice'\nvoice = PiperVoice.load(f'{prefix}/models/piper/en_US-ljspeech-medium.onnx')\nwith wave.open('api.wav', 'wb') as out:\n    voice.synthesize_wav('The quick brown fox jumps over the lazy dog.', out)\nmodel = WhisperModel(f'{prefix}/models/whisper/faster-whisper-base', device='cpu', compute_type='int8')\nsegments, info = model.transcribe('api.wav', language='en', beam_size=5)\nprint('api roundtrip:', ' '.join(s.text.strip() for s in segments))\n"
+      },
+      "run": "python3 roundtrip.py",
+      "expect": "lazy dog"
+    },
+    {
+      "run": "say -l en -o kws.wav 'Hello world.' && sherpa-onnx-vad --help 2>&1 | head -n 3; voice-models list | head -n 12",
+      "expect": "de_DE-thorsten-medium"
+    }
+  ],
+  "notes": "Why these: sherpa-onnx 2.x no longer phonemizes with espeak-ng (its Piper voices need a lexicon it publishes for English and Vietnamese only), so Piper's own engine (piper-tts, GPL-3.0, espeak-ng inside) speaks the Piper voices, of any language; sherpa-onnx does Kokoro, KittenTTS, Moonshine, SenseVoice, Parakeet, Canary, VAD and diarization. The Thorsten voice is rhasspy/piper-voices' of 2026-11-09 (retrained from the CC0 rdh base): sherpa-onnx's converted Thorsten voices were fine-tuned from lessac, whose dataset is not free to pass on. whisper.cpp has no Linux release build: pywhispercpp's wheels carry it. faster-whisper 1.2.1 fails on PyAV 19, so av is 18.1.1. Chatterbox (PyTorch: 64 wheels; sandbox-ai takes at most 64 sources an entry) is the toolchain voice-torch; say -e chatterbox runs it when it is attached. Left out: Coqui XTTS (CPML), F5-TTS, Fish Speech, Spark-TTS, MMS-TTS (non-commercial licences); Orpheus, Dia, Sesame CSM (GPU-sized or gated), Zonos (mamba kernels), Bark, CosyVoice (slow or unpackaged on a CPU), Parler-TTS and StyleTTS2 (old pins). The wheels are for CPython 3.14 (the toolchain python). hf-xet is left out: the hub downloads without it. No telemetry: HF_HUB_DISABLE_TELEMETRY=1; nothing is fetched unless a model that is not here is asked for."
+}

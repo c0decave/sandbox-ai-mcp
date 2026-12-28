@@ -24,6 +24,8 @@ them, tests them and publishes `toolchains.json`, signed with the key that signs
 | `blood` | Blood 0.0.25 (Anomaly; pre-alpha): `blood` (check, test, build, run, lint, pkg, lsp, guide) with its standard library, `blood-skill` (Blood's agent skill: SKILL.md, references, examples) | - | github.com/anomalyco/blood releases (`SHA256SUMS.txt`, unsigned; equal to GitHub's release attestation); requires `zig` (Blood's Clang and wasm-ld are zig's); **exempt from the 14-day rule** (the user, 2026-12-28) | glibc 2.27 |
 | `ruby` | Ruby 4.0.10 with RubyGems and Bundler 4.0.20, irb, rake, rdbg, rbs, typeprof, Ruby's bundled gems; `ruby-help` | - | jdx/ruby's portable build (GitHub, SLSA provenance) | glibc 2.17, libgcc_s; gems with C code: the image's gcc and make |
 | `php` | PHP 8.5.13 (CLI, static) with mbstring, curl, openssl, pdo_sqlite, zip, xml, json ... (no intl), Composer 2.11.4; `php-help` | - | StaticPHP's prebuilt binary (dl.static-php.dev, its SHA-256), getcomposer.org (`composer.phar.sha256sum`, OpenPGP signature) | nothing but the kernel |
+| `voice` | speech on the CPU, offline: `say` (Piper 1.9.1 with German Thorsten and US English LJSpeech; Kokoro, KittenTTS, sherpa-onnx voices on demand), `transcribe` (faster-whisper 1.2.1 with Whisper base, whisper.cpp through pywhispercpp 1.5.1, sherpa-onnx 2.0.4 for Moonshine, SenseVoice, Parakeet, Canary; Vosk 0.3.45), `vad` (Silero), `diarize`, `voice-serve` (OpenAI-compatible), `voice-models`, FFmpeg 9.1 | - | PyPI (JSON API SHA-256), Hugging Face (LFS SHA-256 of rhasspy/piper-voices, Systran, ggerganov/whisper.cpp), k2-fsa/sherpa-onnx and BtbN/FFmpeg-Builds (GitHub's asset digests, `checksums.sha256`); requires `python` (3.14); models on demand from huggingface.co, github.com, alphacephei.com | glibc 2.28, libstdc++, libgcc_s, libz, libatomic |
+| `voice-torch` | Chatterbox 0.1.7 (Resemble AI, MIT: voice cloning, English, 23 languages with the multilingual model, Turbo) on PyTorch 2.15.0's CPU build, `voice-torch-tts`; `say -e chatterbox` of `voice` runs it | - | download.pytorch.org/whl/cpu (its index's SHA-256), PyPI (JSON API SHA-256); requires `python` and `voice`; weights on first use from huggingface.co (pinned revisions) | glibc 2.28, libstdc++, libgcc_s, libz, libatomic |
 
 Not here yet, and why: Erlang/OTP and Elixir (the builds
 of builds.hex.pm need OpenSSL 3, libtinfo and glibc 2.34 and an install step that runs their code), Haskell (GHC's
@@ -237,6 +239,34 @@ checked best, and say what that check is.
   sandbox (`--toolchain ruby --toolchain php`, image variant `gcc`): `gem install bcrypt` compiled with GCC, a
   Bundler project (bcrypt, nokogiri, minitest) `bundle exec rake test`, a Composer project (symfony/string, PDO
   SQLite) with PHPUnit 12 `vendor/bin/phpunit`. Both are for x86_64 and aarch64.
+
+## Voice
+
+`scripts/voice_recipe.py --write` writes `toolchains/voice/toolchain.json`: the wheels of `WHEELS` resolved for
+CPython 3.14 on manylinux 2.28 by PyPI's JSON API, the models by Hugging Face's `paths-info` (LFS SHA-256, the commit
+date as "released"), sherpa-onnx's programs and Silero VAD by GitHub's asset digests, FFmpeg as in `music`; the
+scripts of `toolchains/voice/files/` are its `write` steps (a Python f-string's `{name}` is written `{name!s}` there:
+`{word}` is a recipe variable). The agent reads `voice-help` (the toolchain's `README.md`).
+
+- Two toolchains, not one (the user: "am besten eine toolchain mit allen relevanten speech engines"): sandbox-ai
+  takes at most 64 sources an entry (`toolchain.py check` holds every recipe to it) - voice has 56, Chatterbox needs
+  64 wheels of its own - and Chatterbox's pins differ (transformers 5.2: huggingface-hub 1.x). `voice-torch` keeps
+  its wheels in `site/`, `voice-torch-tts` runs them in a process of its own, `say -e chatterbox` starts it at
+  `/opt/toolchains/voice-torch`. torch and torchaudio are the CPU builds of download.pytorch.org (PyPI's are CUDA
+  builds). Wheels Chatterbox never imports (typer, pydantic, networkx, pykakasi ...; measured from a run's
+  `sys.modules`) are left out: `TORCH_DROPPED`. Sizes (aarch64): voice 441 MiB packed, 913 MB unpacked; voice-torch
+  190 MiB, 1.01 GB; Chatterbox's weights ~3 GB a model on first use.
+- sherpa-onnx 2.x has no espeak-ng, so Piper voices run on `piper-tts` (GPL-3.0, espeak-ng inside). sherpa-onnx's
+  own Thorsten conversions are fine-tuned from lessac (unclear licence): the voice here is rhasspy's CC0 retrain.
+- faster-whisper 1.2.1 breaks on PyAV 19 (`metadata_errors`): `av` stays at 18.1.1.
+- whisper.cpp publishes no Linux binaries: pywhispercpp's wheels carry it (1.5.1: whisper.cpp 1.8.5).
+- srt (Vosk's import) has no wheel: `srt.py` is taken from its sdist, unchanged.
+- Left out for their licences: Coqui XTTS (CPML), F5-TTS (CC-BY-NC), Fish Speech and Spark-TTS (CC-BY-NC-SA), MMS-TTS
+  (CC-BY-NC); for size or a GPU: Orpheus, Dia, Sesame CSM, Zonos, Bark, CosyVoice; Parler-TTS and StyleTTS2 pin old
+  libraries.
+- Models on demand (`voice-models fetch`) land in `~/.cache/voice-models` (`caches`); curated ones are pinned by
+  SHA-256 in `voice_models.py`. `--model PATH`, `VOICE_MODELS_DIR` and the Hugging Face cache serve the user's own
+  models; `--offline` (or `HF_HUB_OFFLINE=1`) never fetches.
 
 ## Versions
 

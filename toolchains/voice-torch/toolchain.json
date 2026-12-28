@@ -1,0 +1,876 @@
+{
+  "name": "voice-torch",
+  "version": "2026.12.1",
+  "title": "Voice, PyTorch engines: Chatterbox text to speech with voice cloning, on the CPU",
+  "description": "The PyTorch engines of the toolchain voice: Resemble AI's Chatterbox 0.1.7 (MIT) on PyTorch 2.15.0 (CPU build) - English, 23 languages with the multilingual model (German too), Chatterbox Turbo, voice cloning from a 5-10 s reference. say -e chatterbox (of voice) and voice-serve use it; voice-torch-tts runs it alone. Weights (~3 GB a model, MIT) come on first use into the Hugging Face cache at pinned revisions. Slow on a CPU; ~4 GB of memory. voice-torch-help says how. x86_64 and aarch64. No telemetry.",
+  "license": "MIT (Chatterbox), BSD-3-Clause (PyTorch); the libraries' own (NOTICE.txt)",
+  "homepage": "https://github.com/c0decave/sandbox-ai-mcp",
+  "arches": [
+    "x86_64",
+    "aarch64"
+  ],
+  "commands": {
+    "voice-torch-tts": "bin/voice-torch-tts",
+    "voice-torch-help": "bin/voice-torch-help"
+  },
+  "env": {
+    "HF_HUB_DISABLE_TELEMETRY": "1"
+  },
+  "caches": {
+    "HF_HOME": ".cache/huggingface"
+  },
+  "hosts": [
+    "huggingface.co",
+    "*.hf.co"
+  ],
+  "requires": [
+    "python",
+    "voice"
+  ],
+  "needs": {
+    "glibc": "2.28",
+    "libraries": [
+      "libstdc++.so.6",
+      "libgcc_s.so.1",
+      "libz.so.1",
+      "libatomic.so.1"
+    ]
+  },
+  "optional": [
+    "site/numba/np/ufunc/omppool.*.so",
+    "site/numba/np/ufunc/tbbpool.*.so",
+    "site/torch/lib/libgfortran.so.5"
+  ],
+  "build": [
+    {
+      "fetch": "site-torch.whl",
+      "url": {
+        "x86_64": "https://download-r2.pytorch.org/whl/cpu/torch-2.15.0%2Bcpu-cp314-cp314-manylinux_2_28_x86_64.whl",
+        "aarch64": "https://download-r2.pytorch.org/whl/cpu/torch-2.15.0%2Bcpu-cp314-cp314-manylinux_2_28_aarch64.whl"
+      },
+      "sha256": {
+        "x86_64": "f089c94912c955269a20e5fee6b6a371209b610849c9ece26e908a748d87a723",
+        "aarch64": "01bdc7d291e3f6b5c03cf72d8a1718a5012d9fad5f380e67b563b0a76592055a"
+      },
+      "released": "2026-10-28"
+    },
+    {
+      "unpack": "site-torch.whl",
+      "to": "site"
+    },
+    {
+      "fetch": "site-torchaudio.whl",
+      "url": {
+        "x86_64": "https://download-r2.pytorch.org/whl/cpu/torchaudio-2.11.0%2Bcpu-cp314-cp314-manylinux_2_28_x86_64.whl",
+        "aarch64": "https://download-r2.pytorch.org/whl/cpu/torchaudio-2.11.0%2Bcpu-cp314-cp314-manylinux_2_28_aarch64.whl"
+      },
+      "sha256": {
+        "x86_64": "34c5dcd704e17a2b01c097b4fe3b5f83c5cdbc42b9f2abd095e026c588f873d4",
+        "aarch64": "591ed8279f0170ef28933873f65e9f5f8c439287088ef6285cda65988b0ba614"
+      },
+      "released": "2026-03-23"
+    },
+    {
+      "unpack": "site-torchaudio.whl",
+      "to": "site"
+    },
+    {
+      "fetch": "site-anyio.whl",
+      "url": "https://files.pythonhosted.org/packages/a9/16/7757fb84c819accc7d7e9af5291b261e4abb8627ee040f99e7d35ef2457a/anyio-4.16.0-py3-none-any.whl",
+      "sha256": "c66ae634e0b8228396b801741beb3294326d4b6102f7bba4041c0dfb58c29026",
+      "released": "2026-11-01"
+    },
+    {
+      "unpack": "site-anyio.whl",
+      "to": "site"
+    },
+    {
+      "fetch": "site-audioread.whl",
+      "url": "https://files.pythonhosted.org/packages/7e/16/fbe8e1e185a45042f7cd3a282def5bb8d95bb69ab9e9ef6a5368aa17e426/audioread-3.1.0-py3-none-any.whl",
+      "sha256": "b30d1df6c5d3de5dcef0fb0e256f6ea17bdcf5f979408df0297d8a408e2971b4",
+      "released": "2025-10-26"
+    },
+    {
+      "unpack": "site-audioread.whl",
+      "to": "site"
+    },
+    {
+      "fetch": "site-catalogue.whl",
+      "url": "https://files.pythonhosted.org/packages/9e/96/d32b941a501ab566a16358d68b6eb4e4acc373fab3c3c4d7d9e649f7b4bb/catalogue-2.0.10-py3-none-any.whl",
+      "sha256": "58c2de0020aa90f4a2da7dfad161bf7b3b054c86a5f09fcedc0b2b740c109a9f",
+      "released": "2023-09-25"
+    },
+    {
+      "unpack": "site-catalogue.whl",
+      "to": "site"
+    },
+    {
+      "fetch": "site-certifi.whl",
+      "url": "https://files.pythonhosted.org/packages/6d/39/5eec3296860b94ac20bb8ed807725b88f6adfab3f343df592afd975f5f86/certifi-2026.11.20-py3-none-any.whl",
+      "sha256": "7422df25243767b9877031a2248cb14d09ddac9beee846f4cef3d5c9191d488f",
+      "released": "2026-11-20"
+    },
+    {
+      "unpack": "site-certifi.whl",
+      "to": "site"
+    },
+    {
+      "fetch": "site-cffi.whl",
+      "url": {
+        "x86_64": "https://files.pythonhosted.org/packages/e9/02/4e7d553a7ac4b4238b38b3c1b80d486e9d4436f8d2acbf87a0997fe3f402/cffi-2.1.1-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+        "aarch64": "https://files.pythonhosted.org/packages/67/b8/b42132ca113dc567d37684437b46ca1dafc885902b02a110a02d5b511857/cffi-2.1.1-cp314-cp314-manylinux2014_aarch64.manylinux_2_17_aarch64.whl"
+      },
+      "sha256": {
+        "x86_64": "b0431303acaea1089ad4b3e9ce4e6518193def1118d4073ca848635ee4ea2e96",
+        "aarch64": "58acb8ab8e295e6c5ea12f888cbb13cf21511ef2a3303a23f4325c29d17fe5c1"
+      },
+      "released": "2026-08-03"
+    },
+    {
+      "unpack": "site-cffi.whl",
+      "to": "site"
+    },
+    {
+      "fetch": "site-charset_normalizer.whl",
+      "url": {
+        "x86_64": "https://files.pythonhosted.org/packages/5f/02/b01868added37f27a6b0fd29e7fa19d0ae52b3fdbfc6fde6b9c98ef377ec/charset_normalizer-3.5.3-cp37-abi3-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl",
+        "aarch64": "https://files.pythonhosted.org/packages/9b/9c/a8dddbe4ca722fac44bcbb17c08670bd9f1e9d26a481f7129aa2215eff80/charset_normalizer-3.5.3-cp37-abi3-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl"
+      },
+      "sha256": {
+        "x86_64": "26c6ad87bb79628954b52f8f7b9e18ab5cd9667546712ded9689fb7677e630d6",
+        "aarch64": "d4e7ecaa25f0dae672ac783c2e5aa9054a62e011749d64ff47b887af360a3e82"
+      },
+      "released": "2026-11-23"
+    },
+    {
+      "unpack": "site-charset_normalizer.whl",
+      "to": "site"
+    },
+    {
+      "fetch": "site-chatterbox_tts.whl",
+      "url": "https://files.pythonhosted.org/packages/54/37/11a7f06983bfd5ebba71eb2caa6660941b17b31f3c49d4a5fe9e1e804d31/chatterbox_tts-0.1.7-py3-none-any.whl",
+      "sha256": "83782500e3ad4e7c919132e9d7eb8755f29f57c5bde5ec48c655ca23a4eb113c",
+      "released": "2026-03-26"
+    },
+    {
+      "unpack": "site-chatterbox_tts.whl",
+      "to": "site"
+    },
+    {
+      "fetch": "site-click.whl",
+      "url": "https://files.pythonhosted.org/packages/31/7d/164b7ffc8624fe9efb4221bf9af485d5c1e41b9ae118045d2b6dc5457d8b/click-8.5.1-py3-none-any.whl",
+      "sha256": "8bb5376d2006950386f8c6427613334a2acadc5f559cb80e638d00b4df957e37",
+      "released": "2026-11-06"
+    },
+    {
+      "unpack": "site-click.whl",
+      "to": "site"
+    },
+    {
+      "fetch": "site-cloudpickle.whl",
+      "url": "https://files.pythonhosted.org/packages/a4/42/3b121b42b114919ffc6195a81c1c7065a465f62f46477fbdb87a07699e51/cloudpickle-3.1.3-py3-none-any.whl",
+      "sha256": "1654f4f18e416447210a63c5c25a135d65a292156aa5fa519dfa4baf7726dddb",
+      "released": "2026-11-18"
+    },
+    {
+      "unpack": "site-cloudpickle.whl",
+      "to": "site"
+    },
+    {
+      "fetch": "site-conformer.whl",
+      "url": "https://files.pythonhosted.org/packages/3f/7d/714601ab8d790d77d4158af743895fb999216cb02fc6283ab8e54911a887/conformer-0.3.2-py3-none-any.whl",
+      "sha256": "b957faa683e9e75061257f77407318428f2ad0fb5262bfc2e9b55fc2fffdfa03",
+      "released": "2023-05-17"
+    },
+    {
+      "unpack": "site-conformer.whl",
+      "to": "site"
+    },
+    {
+      "fetch": "site-decorator.whl",
+      "url": "https://files.pythonhosted.org/packages/c0/bb/03ad4489fe19a410fe0065bbfb5424d28455eac9115e9cee7a56b6b1ec37/decorator-5.3.2-py3-none-any.whl",
+      "sha256": "d3fb2a434ac31e231d14175ecbda823d83f26b7e45270cd7cd4d0350264b79e2",
+      "released": "2026-11-21"
+    },
+    {
+      "unpack": "site-decorator.whl",
+      "to": "site"
+    },
+    {
+      "fetch": "site-diffusers.whl",
+      "url": "https://files.pythonhosted.org/packages/d5/68/a84d929518c9fbd65febcedd7810203bcac393f9cddd0603ec58df7f93f7/diffusers-0.29.0-py3-none-any.whl",
+      "sha256": "4c194d2379644a0f7ef9b4ff12c8cf5de4c6324e811265754f08e2f839b8cedb",
+      "released": "2024-06-12"
+    },
+    {
+      "unpack": "site-diffusers.whl",
+      "to": "site"
+    },
+    {
+      "fetch": "site-einops.whl",
+      "url": "https://files.pythonhosted.org/packages/2a/09/f8d8f8f31e4483c10a906437b4ce31bdf3d6d417b73fe33f1a8b59e34228/einops-0.8.2-py3-none-any.whl",
+      "sha256": "54058201ac7087911181bfec4af6091bb59380360f069276601256a76af08193",
+      "released": "2026-01-26"
+    },
+    {
+      "unpack": "site-einops.whl",
+      "to": "site"
+    },
+    {
+      "fetch": "site-filelock.whl",
+      "url": "https://files.pythonhosted.org/packages/f5/f4/a6fdaf33401c9dd6de542823fa4855d0d8ec4379c4da841974cbe5264061/filelock-4.5.3-py3-none-any.whl",
+      "sha256": "06886998a31a109eba424856c325ba935bc3a3d4c78e902b64a0179780f33ea9",
+      "released": "2026-12-13"
+    },
+    {
+      "unpack": "site-filelock.whl",
+      "to": "site"
+    },
+    {
+      "fetch": "site-h11.whl",
+      "url": "https://files.pythonhosted.org/packages/04/4b/29cac41a4d98d144bf5f6d33995617b185d14b22401f75ca86f384e87ff1/h11-0.16.0-py3-none-any.whl",
+      "sha256": "63cf8bbe7522de3bf65932fda1d9c2772064ffb3dae62d55932da54b31cb6c86",
+      "released": "2025-04-24"
+    },
+    {
+      "unpack": "site-h11.whl",
+      "to": "site"
+    },
+    {
+      "fetch": "site-httpcore.whl",
+      "url": "https://files.pythonhosted.org/packages/7e/f5/f66802a942d491edb555dd61e3a9961140fd64c90bce1eafd741609d334d/httpcore-1.0.9-py3-none-any.whl",
+      "sha256": "2d400746a40668fc9dec9810239072b40b4484b640a8c38fd654a024c7a1bf55",
+      "released": "2025-04-24"
+    },
+    {
+      "unpack": "site-httpcore.whl",
+      "to": "site"
+    },
+    {
+      "fetch": "site-httpx.whl",
+      "url": "https://files.pythonhosted.org/packages/82/c6/dddba524648da23345e446e6413530474e19e44122dba752d34ae7c4ae57/httpx-0.29.0-py3-none-any.whl",
+      "sha256": "6734dcf742ced6e8018e45d3f9f7728975b6b3e1085a24f3e2c056069d858bd1",
+      "released": "2026-11-26"
+    },
+    {
+      "unpack": "site-httpx.whl",
+      "to": "site"
+    },
+    {
+      "fetch": "site-huggingface_hub.whl",
+      "url": "https://files.pythonhosted.org/packages/fc/16/963096d224b80909432dc16561a615fd33d2d13beef3ce4c63fa25e40867/huggingface_hub-1.33.0-py3-none-any.whl",
+      "sha256": "04e434b06e100eddbce9a6e817d72693a7884b10a79bd67ab48080d5c07eb899",
+      "released": "2026-09-24"
+    },
+    {
+      "unpack": "site-huggingface_hub.whl",
+      "to": "site"
+    },
+    {
+      "fetch": "site-idna.whl",
+      "url": "https://files.pythonhosted.org/packages/30/a7/caf58945e4b58d65a2e1600a58874c054186ed409c4ea39de423a0862dcb/idna-3.22-py3-none-any.whl",
+      "sha256": "31a31af1332d71003834bba75d6ace36b5c68932a27e803d745d3fb0e78988e4",
+      "released": "2026-12-10"
+    },
+    {
+      "unpack": "site-idna.whl",
+      "to": "site"
+    },
+    {
+      "fetch": "site-jinja2.whl",
+      "url": "https://files.pythonhosted.org/packages/62/a1/3d680cbfd5f4b8f15abc1d571870c5fc3e594bb582bc3b64ea099db13e56/jinja2-3.1.6-py3-none-any.whl",
+      "sha256": "85ece4451f492d0c13c5dd7c13a64681a86afae63a5f347908daf103ce6d2f67",
+      "released": "2025-03-05"
+    },
+    {
+      "unpack": "site-jinja2.whl",
+      "to": "site"
+    },
+    {
+      "fetch": "site-joblib.whl",
+      "url": "https://files.pythonhosted.org/packages/18/53/84099323c2ec4be98d935f63c033ac4151ee83836ca1050ede3b3aadf155/joblib-1.6.0-py3-none-any.whl",
+      "sha256": "3dbbf9f6e4b592a2357b854608e980fe6390d131d7a82f011a377ef2ebef7aba",
+      "released": "2026-08-31"
+    },
+    {
+      "unpack": "site-joblib.whl",
+      "to": "site"
+    },
+    {
+      "fetch": "site-lazy_loader.whl",
+      "url": "https://files.pythonhosted.org/packages/23/93/4e45e37f26c820216704b36b8e67cc55c490a7abd287a78a26a2c0e21386/lazy_loader-0.6-py3-none-any.whl",
+      "sha256": "77253be3391b06124a0e16105bd663b6c54470af1a9ca8e1cf026f38d58ed056",
+      "released": "2026-09-21"
+    },
+    {
+      "unpack": "site-lazy_loader.whl",
+      "to": "site"
+    },
+    {
+      "fetch": "site-librosa.whl",
+      "url": "https://files.pythonhosted.org/packages/b5/ba/c63c5786dfee4c3417094c4b00966e61e4a63efecee22cb7b4c0387dda83/librosa-0.11.0-py3-none-any.whl",
+      "sha256": "0b6415c4fd68bff4c29288abe67c6d80b587e0e1e2cfb0aad23e4559504a7fa1",
+      "released": "2025-03-11"
+    },
+    {
+      "unpack": "site-librosa.whl",
+      "to": "site"
+    },
+    {
+      "fetch": "site-llvmlite.whl",
+      "url": {
+        "x86_64": "https://files.pythonhosted.org/packages/5c/ed/54107648386edf3da7def03d42721c72279f6bc2e17b5274c18955dc5833/llvmlite-0.50.0-cp314-cp314-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+        "aarch64": "https://files.pythonhosted.org/packages/9a/96/011ae57fb82e326a79da1c4767b8206502dbac041068b37f1fbe73893a55/llvmlite-0.50.0-cp314-cp314-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl"
+      },
+      "sha256": {
+        "x86_64": "33ddf12b1e12d7e551e1c1e6ca8087d0aacc931f480019eb33ef2ab77681da4d",
+        "aarch64": "987600ce6f7bd6d808f4bb0ea61a8eff2fd17cf32355691e801eb0a65a7304f0"
+      },
+      "released": "2026-09-29"
+    },
+    {
+      "unpack": "site-llvmlite.whl",
+      "to": "site"
+    },
+    {
+      "fetch": "site-markupsafe.whl",
+      "url": {
+        "x86_64": "https://files.pythonhosted.org/packages/8f/db/d7282caf7ab03af44d5d6fdbaa019b35c7d7f1c90588b839c07cba640d6a/markupsafe-3.0.4-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+        "aarch64": "https://files.pythonhosted.org/packages/9a/a8/73a81135e85ba66217f5af7facb03bbb386807e1a729ab64532e4c802652/markupsafe-3.0.4-cp314-cp314-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl"
+      },
+      "sha256": {
+        "x86_64": "a8e9f292fcda89b324f2f5c91d13f1424a153e40fc2756f38ee23b15835ff300",
+        "aarch64": "1caa2fa5a6184fb233153b35f654e6687bd555476f6170f29d8ee9be1a8b0af9"
+      },
+      "released": "2026-10-02"
+    },
+    {
+      "unpack": "site-markupsafe.whl",
+      "to": "site"
+    },
+    {
+      "fetch": "site-ml_dtypes.whl",
+      "url": {
+        "x86_64": "https://files.pythonhosted.org/packages/25/d0/6e0cd52b806a81933e5628834c105147a59f8836e89fe45a29f34d88dca3/ml_dtypes-0.7.0-cp314-cp314-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+        "aarch64": "https://files.pythonhosted.org/packages/5c/9d/159b18f3e34d778dca919cbd029c569ed25db7909cb4eb94459a9192070a/ml_dtypes-0.7.0-cp314-cp314-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl"
+      },
+      "sha256": {
+        "x86_64": "d0e87fdd2d380fa32f45e117687070b0e312b9f9a431bb0555edcd3a7821cb1d",
+        "aarch64": "8be8a421dca82572fd554a026d42f8e7aec6c5c9ddae4bbc118cf04051d13445"
+      },
+      "released": "2026-11-16"
+    },
+    {
+      "unpack": "site-ml_dtypes.whl",
+      "to": "site"
+    },
+    {
+      "fetch": "site-mpmath.whl",
+      "url": "https://files.pythonhosted.org/packages/43/e3/7d92a15f894aa0c9c4b49b8ee9ac9850d6e63b03c9c32c0367a13ae62209/mpmath-1.3.0-py3-none-any.whl",
+      "sha256": "a0b2b9fe80bbcd81a6647ff13108738cfb482d481d826cc0e02f5b35e5c88d2c",
+      "released": "2023-03-07"
+    },
+    {
+      "unpack": "site-mpmath.whl",
+      "to": "site"
+    },
+    {
+      "fetch": "site-msgpack.whl",
+      "url": {
+        "x86_64": "https://files.pythonhosted.org/packages/39/8f/bf975b5d2111e4954a0f8567fc6b60bab22c8766dd4fa509af1334c91a4f/msgpack-1.2.4-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+        "aarch64": "https://files.pythonhosted.org/packages/2e/58/5516cabb60da83506024015c669622a0277979aef51eb611308cebaf4cc9/msgpack-1.2.4-cp314-cp314-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl"
+      },
+      "sha256": {
+        "x86_64": "5d65b791ce4283e02b6267742ad540899155e1b32887b9cbdda47f38f5a076b5",
+        "aarch64": "2444a4e04f924630d059ae6eae8f91fdfcd28ed9fd17b21bacf4e74550a091f7"
+      },
+      "released": "2026-10-26"
+    },
+    {
+      "unpack": "site-msgpack.whl",
+      "to": "site"
+    },
+    {
+      "fetch": "site-narwhals.whl",
+      "url": "https://files.pythonhosted.org/packages/c5/2f/297c88698964b0d8453bd95848228729418334c2754fdeecb0f1de3a4e44/narwhals-2.31.0-py3-none-any.whl",
+      "sha256": "0c24d825592f8dee23e9fc869d7a129456481f6e7708def3091d04f68efafde6",
+      "released": "2026-12-08"
+    },
+    {
+      "unpack": "site-narwhals.whl",
+      "to": "site"
+    },
+    {
+      "fetch": "site-numba.whl",
+      "url": {
+        "x86_64": "https://files.pythonhosted.org/packages/59/1a/0e9a4cf86e470db73a27af634bc43219a475e258e8a66f2da173816543b5/numba-0.68.1-cp314-cp314-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+        "aarch64": "https://files.pythonhosted.org/packages/a0/9e/fb5477c07d8f4e5c727aa9cd28ebb1419ff6866baad7d300a0403c1068f2/numba-0.68.1-cp314-cp314-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl"
+      },
+      "sha256": {
+        "x86_64": "b4d210701b32d1d4ffe26d5fc4e96c6b47e2c5d6c4c1a0f76dc48c156ef295ea",
+        "aarch64": "dc54a2cb3ccd2ae30dbae56311bb397bbd1428d9cd8ccb82a70da3439360bb30"
+      },
+      "released": "2026-10-27"
+    },
+    {
+      "unpack": "site-numba.whl",
+      "to": "site"
+    },
+    {
+      "fetch": "site-numpy.whl",
+      "url": {
+        "x86_64": "https://files.pythonhosted.org/packages/a4/1f/fcdce1061fba2bfb2e9bfda01fbd8132d5f7522a4f7c8e2b2f629d54ee38/numpy-2.5.5-cp314-cp314-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+        "aarch64": "https://files.pythonhosted.org/packages/26/5b/5cd4b88a64bb57ca6d3bd6a9e057db445544a2179a2ebf985660e0454648/numpy-2.5.5-cp314-cp314-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl"
+      },
+      "sha256": {
+        "x86_64": "c48960d420e90cf305cb1fde0d4e6082cc90512cda87a9acf0b6e04e91cf4abe",
+        "aarch64": "cc6eb7502facce90349b4097a26821af224aaa0ab36e78304711cdb544352882"
+      },
+      "released": "2026-11-15"
+    },
+    {
+      "unpack": "site-numpy.whl",
+      "to": "site"
+    },
+    {
+      "fetch": "site-omegaconf.whl",
+      "url": "https://files.pythonhosted.org/packages/4f/bd/0d9f8247b0819385213d09564eda5c52d3673313c2414d51f72883ec24cd/omegaconf-2.4.0-py3-none-any.whl",
+      "sha256": "f141a664c777582405e3cc6e0545ecc79429e79f844995b1a6e71c35946a025c",
+      "released": "2026-10-09"
+    },
+    {
+      "unpack": "site-omegaconf.whl",
+      "to": "site"
+    },
+    {
+      "fetch": "site-onnx.whl",
+      "url": {
+        "x86_64": "https://files.pythonhosted.org/packages/87/56/21509a657f9a73ab0ca307d325043f49ca6c4ff6bf79edeb9e159190d44d/onnx-1.23.2-cp312-abi3-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+        "aarch64": "https://files.pythonhosted.org/packages/f9/50/2e156ef2cae1c9f4ff01a41dffa43fc1eb7b969755055436bf6df1805d54/onnx-1.23.2-cp312-abi3-manylinux_2_26_aarch64.manylinux_2_28_aarch64.whl"
+      },
+      "sha256": {
+        "x86_64": "7abf381d278f31ac62487fddedc9dd42da842dce94d5d43536836ee3efdf4a2b",
+        "aarch64": "a203efdbaabbbe8f25e854e2b2921382d6fcf4c67895656f939044b0632974e8"
+      },
+      "released": "2026-10-06"
+    },
+    {
+      "unpack": "site-onnx.whl",
+      "to": "site"
+    },
+    {
+      "fetch": "site-packaging.whl",
+      "url": "https://files.pythonhosted.org/packages/ba/7b/5504f91c9c2733f693d7759e50ede5d27119d4da7e5836c46d3b5ff81d56/packaging-26.4-py3-none-any.whl",
+      "sha256": "81383611a09c1bc0b08b76e0fd5829d7c6824c65b27a6aee339da133f4233ea2",
+      "released": "2026-11-23"
+    },
+    {
+      "unpack": "site-packaging.whl",
+      "to": "site"
+    },
+    {
+      "fetch": "site-pillow.whl",
+      "url": {
+        "x86_64": "https://files.pythonhosted.org/packages/1d/f2/1371707ce438ba9a43f9d24089828494ec6f9396e28cd7903aa704dd6306/pillow-13.0.0-cp314-cp314-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+        "aarch64": "https://files.pythonhosted.org/packages/83/16/b603274617b3e6728da3a0133d4fba1ea8d7fbe0c4ea5fef9cbffa398b8b/pillow-13.0.0-cp314-cp314-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl"
+      },
+      "sha256": {
+        "x86_64": "e91c2b1cbeae768c98752e67e717e283d68dae45717b41f2d91eaee648e37b7d",
+        "aarch64": "5933fcea5a5ba64c686f55c886a115cbfd92f2900460784a1e79909fdbafd7b6"
+      },
+      "released": "2026-10-16"
+    },
+    {
+      "unpack": "site-pillow.whl",
+      "to": "site"
+    },
+    {
+      "fetch": "site-platformdirs.whl",
+      "url": "https://files.pythonhosted.org/packages/30/d1/e53f93d1c9aa896c5ac3519fe96f159a04b7f2c141ffe44c5791014ea0ac/platformdirs-4.14.10-py3-none-any.whl",
+      "sha256": "07e98f10d92bf06a67da3ed7c0ddaf972b44d2325294e42e63bf7ac56eb98207",
+      "released": "2026-12-09"
+    },
+    {
+      "unpack": "site-platformdirs.whl",
+      "to": "site"
+    },
+    {
+      "fetch": "site-pooch.whl",
+      "url": "https://files.pythonhosted.org/packages/2a/2d/d4bf65e47cea8ff2c794a600c4fd1273a7902f268757c531e0ee9f18aa58/pooch-1.9.0-py3-none-any.whl",
+      "sha256": "f265597baa9f760d25ceb29d0beb8186c243d6607b0f60b83ecf14078dbc703b",
+      "released": "2026-01-30"
+    },
+    {
+      "unpack": "site-pooch.whl",
+      "to": "site"
+    },
+    {
+      "fetch": "site-protobuf.whl",
+      "url": {
+        "x86_64": "https://files.pythonhosted.org/packages/ab/dd/0bc7e56284e996545738a7b59fd96c41ace162f6f542aa6a9ddf6e55f670/protobuf-7.37.0-cp310-abi3-manylinux2014_x86_64.whl",
+        "aarch64": "https://files.pythonhosted.org/packages/0b/5b/655cc1903e7a29fa381fe8a55e759ca4efb7d533bd2b49f1b73ccd96ab99/protobuf-7.37.0-cp310-abi3-manylinux2014_aarch64.whl"
+      },
+      "sha256": {
+        "x86_64": "b711b8fea9ed92527a2239b1fc22b6f70a05ef1d58ff602d4698e35f10b271c7",
+        "aarch64": "368db08a4a6eacc7e49aef867bda17fb7c41cf1e96acab55dd199647717a5a9c"
+      },
+      "released": "2026-12-09"
+    },
+    {
+      "unpack": "site-protobuf.whl",
+      "to": "site"
+    },
+    {
+      "fetch": "site-pycparser.whl",
+      "url": "https://files.pythonhosted.org/packages/b6/ae/315bbeee126a769cbde43cf4908acb4b40408d8bf8bbf334dd7368d8dadf/pycparser-3.12-py3-none-any.whl",
+      "sha256": "a076f3f489b39b43ed13563a1dafe42447445bec2e294154ec5c57fcdda4c85e",
+      "released": "2026-10-22"
+    },
+    {
+      "unpack": "site-pycparser.whl",
+      "to": "site"
+    },
+    {
+      "fetch": "site-pygments.whl",
+      "url": "https://files.pythonhosted.org/packages/71/46/17f022dd3e953bf20a04a028a21ec746d942f8d2af30fa0f124fa0e6a684/pygments-2.21.0-py3-none-any.whl",
+      "sha256": "2363c69b61c4a97c838da3b130dcd6468f4848992b21a82f2a63ec34377137d9",
+      "released": "2026-08-17"
+    },
+    {
+      "unpack": "site-pygments.whl",
+      "to": "site"
+    },
+    {
+      "fetch": "site-pyloudnorm.whl",
+      "url": "https://files.pythonhosted.org/packages/aa/b6/65a49a05614b2548edbba3aab118f2ebe7441dfd778accdcdce9f6567f20/pyloudnorm-0.2.0-py3-none-any.whl",
+      "sha256": "9bb69afb904f59d007a7f9ba3d75d16fb8aeef35c44d6df822a9f192d69cf13f",
+      "released": "2026-01-04"
+    },
+    {
+      "unpack": "site-pyloudnorm.whl",
+      "to": "site"
+    },
+    {
+      "fetch": "site-pyyaml.whl",
+      "url": {
+        "x86_64": "https://files.pythonhosted.org/packages/ef/1b/54ce11b40c8fa1883f14eef46525c3c329509dcc268164074fbe60add8ed/pyyaml-6.0.4-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+        "aarch64": "https://files.pythonhosted.org/packages/7f/a1/88baf9d84981ea723fc1dd5cb534548caebff3071939f899509ab7c62d2f/pyyaml-6.0.4-cp314-cp314-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl"
+      },
+      "sha256": {
+        "x86_64": "c604dc2613c417130479cdd6e55c2faa691b6365aa82b3dafddfcecc2eaf1ac7",
+        "aarch64": "ed9b957abb12f6ffcd92d5db32fa3ffd4e4a8423d80ddd51b4efa63b42f6a76b"
+      },
+      "released": "2026-11-20"
+    },
+    {
+      "unpack": "site-pyyaml.whl",
+      "to": "site"
+    },
+    {
+      "fetch": "site-regex.whl",
+      "url": {
+        "x86_64": "https://files.pythonhosted.org/packages/23/e2/6d589664696c0a2535476c9a7555bf2e91109d912ad6ff5c16366f739f3f/regex-2026.12.10-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl",
+        "aarch64": "https://files.pythonhosted.org/packages/ee/7a/dd4f255fc15befbd1ad543130c44ee1f0449de01818ff8d8bf7bb7b7585e/regex-2026.12.10-cp314-cp314-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl"
+      },
+      "sha256": {
+        "x86_64": "a8343c877f150cca57609fd3801fbeee0760d9b879512581794cfa13bdffd181",
+        "aarch64": "536c8642d5fe998fae4fcf3eca7818c06068db66903860a881e19b256c36be72"
+      },
+      "released": "2026-12-10"
+    },
+    {
+      "unpack": "site-regex.whl",
+      "to": "site"
+    },
+    {
+      "fetch": "site-requests.whl",
+      "url": "https://files.pythonhosted.org/packages/a0/f4/c67b0b3f1b9245e8d266f0f112c500d50e5b4e83cb6f3b71b6528104182a/requests-2.34.2-py3-none-any.whl",
+      "sha256": "2a0d60c172f83ac6ab31e4554906c0f3b3588d37b5cb939b1c061f4907e278e0",
+      "released": "2026-05-14"
+    },
+    {
+      "unpack": "site-requests.whl",
+      "to": "site"
+    },
+    {
+      "fetch": "site-resemble_perth.whl",
+      "url": "https://files.pythonhosted.org/packages/77/cc/73226dd776f8e9c2975f64f4efc22988fb37e5b185ba5cccd6f2e7196954/resemble_perth-1.0.1-py3-none-any.whl",
+      "sha256": "65e9c37531b1a128a4a56226b75dece4521683cf3611b0b2a5ffe234f00c9342",
+      "released": "2025-05-23"
+    },
+    {
+      "unpack": "site-resemble_perth.whl",
+      "to": "site"
+    },
+    {
+      "fetch": "site-rich.whl",
+      "url": "https://files.pythonhosted.org/packages/82/3b/64d4899d73f91ba49a8c18a8ff3f0ea8f1c1d75481760df8c68ef5235bf5/rich-15.0.0-py3-none-any.whl",
+      "sha256": "33bd4ef74232fb73fe9279a257718407f169c09b78a87ad3d296f548e27de0bb",
+      "released": "2026-04-12"
+    },
+    {
+      "unpack": "site-rich.whl",
+      "to": "site"
+    },
+    {
+      "fetch": "site-s3tokenizer.whl",
+      "url": "https://files.pythonhosted.org/packages/6b/8f/ceddf749baf17405e755643e4d33c7c85bbb609a0c8cf43fc12aaea1c7ab/s3tokenizer-0.3.0-py3-none-any.whl",
+      "sha256": "c9e93b1892a124a2c4d958ab53610a1b4433fcb4172056e2f2bd3c09cfe249a6",
+      "released": "2025-12-22"
+    },
+    {
+      "unpack": "site-s3tokenizer.whl",
+      "to": "site"
+    },
+    {
+      "fetch": "site-safetensors.whl",
+      "url": {
+        "x86_64": "https://files.pythonhosted.org/packages/a6/f8/dae3421624fcc87a89d42e1898a798bc7ff72c61f38973a65d60df8f124c/safetensors-0.5.3-cp38-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+        "aarch64": "https://files.pythonhosted.org/packages/5d/9a/add3e6fef267658075c5a41573c26d42d80c935cdc992384dfae435feaef/safetensors-0.5.3-cp38-abi3-manylinux_2_17_aarch64.manylinux2014_aarch64.whl"
+      },
+      "sha256": {
+        "x86_64": "cead1fa41fc54b1e61089fa57452e8834f798cb1dc7a09ba3524f1eb08e0317a",
+        "aarch64": "11bce6164887cd491ca75c2326a113ba934be596e22b28b1742ce27b1d076467"
+      },
+      "released": "2025-02-26"
+    },
+    {
+      "unpack": "site-safetensors.whl",
+      "to": "site"
+    },
+    {
+      "fetch": "site-scikit_learn.whl",
+      "url": {
+        "x86_64": "https://files.pythonhosted.org/packages/0f/f5/8098acf84118e929ba84346bfc5976bd39ed6a784ddca164bb5095fbb34c/scikit_learn-1.10.0-cp314-cp314-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+        "aarch64": "https://files.pythonhosted.org/packages/e4/ee/61544d87dc0218f368e6b2b0bf12ebf4a97578ad0aa5586ed042c383dda3/scikit_learn-1.10.0-cp314-cp314-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl"
+      },
+      "sha256": {
+        "x86_64": "529afc9746ace0f4d21b65f2cb7b152eae873ac5f8ff193cbc04cd81357e9e10",
+        "aarch64": "7fd06a3fd0cb67197a9da5a43ee85c368f5368fa9206a09532398500cc0e24b6"
+      },
+      "released": "2026-12-09"
+    },
+    {
+      "unpack": "site-scikit_learn.whl",
+      "to": "site"
+    },
+    {
+      "fetch": "site-scipy.whl",
+      "url": {
+        "x86_64": "https://files.pythonhosted.org/packages/6b/89/2a844506d49651e9aa1af6ef95b6bd8031cb1d5a4375edec6155037e04cf/scipy-1.18.1-cp314-cp314-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+        "aarch64": "https://files.pythonhosted.org/packages/0b/56/030af62bea3cf878e0028515dff78c123b01633606a879b63f42d2db99cc/scipy-1.18.1-cp314-cp314-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl"
+      },
+      "sha256": {
+        "x86_64": "ac0333bdf38309aa3dcbe7e3fa7ea29e7a2c37c6ea306a757b700ded8e4596ad",
+        "aarch64": "2d3ab0e8c69a17dd3559eab8cbb88f258e285c94d572c2719033f90f83290c89"
+      },
+      "released": "2026-08-21"
+    },
+    {
+      "unpack": "site-scipy.whl",
+      "to": "site"
+    },
+    {
+      "fetch": "site-setuptools.whl",
+      "url": "https://files.pythonhosted.org/packages/94/b8/f1f62a5e3c0ad2ff1d189590bfa4c46b4f3b6e49cef6f26c6ee4e575394d/setuptools-80.10.2-py3-none-any.whl",
+      "sha256": "95b30ddfb717250edb492926c92b5221f7ef3fbcc2b07579bcd4a27da21d0173",
+      "released": "2026-01-25"
+    },
+    {
+      "unpack": "site-setuptools.whl",
+      "to": "site"
+    },
+    {
+      "fetch": "site-soundfile.whl",
+      "url": {
+        "x86_64": "https://files.pythonhosted.org/packages/7b/a2/70fd4432b924684c372df8b0a45708c36c057ef3596c9eb53e0a806b980b/soundfile-0.14.0-py2.py3-none-manylinux_2_28_x86_64.whl",
+        "aarch64": "https://files.pythonhosted.org/packages/4a/f8/fc39fad6f879633461d27394cd1ddaf1f769ffa0597dca35872f51b16461/soundfile-0.14.0-py2.py3-none-manylinux_2_28_aarch64.whl"
+      },
+      "sha256": {
+        "x86_64": "1e38bac1853412871318e82a1ba69a8be677619b56025bbfcccdb41b6cafe82d",
+        "aarch64": "e85724a90bc99a6e8062c0b4ddf725f53b2a3b70afd4da875e9d2cfc4e92f377"
+      },
+      "released": "2026-06-06"
+    },
+    {
+      "unpack": "site-soundfile.whl",
+      "to": "site"
+    },
+    {
+      "fetch": "site-soxr.whl",
+      "url": {
+        "x86_64": "https://files.pythonhosted.org/packages/b9/3a/4de87092847c673cb3b23c3cfb490a701e74f60949f9dd9e9aae2ee11796/soxr-1.2.0-cp312-abi3-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+        "aarch64": "https://files.pythonhosted.org/packages/f0/f1/1ea7f44e091aa862567f3edfb1d9824560e9f203e1e52465fcc0465b99b3/soxr-1.2.0-cp312-abi3-manylinux_2_26_aarch64.manylinux_2_28_aarch64.whl"
+      },
+      "sha256": {
+        "x86_64": "51ac141ec3da8a540d6c2117d35e64f17d42f16f97961b7e82334504dbfaf2fb",
+        "aarch64": "299ed264506711bd5d032eb287257f8e1dbd288d6abe9da459e6dd67280eed68"
+      },
+      "released": "2026-11-29"
+    },
+    {
+      "unpack": "site-soxr.whl",
+      "to": "site"
+    },
+    {
+      "fetch": "site-spacy_pkuseg.whl",
+      "url": {
+        "x86_64": "https://files.pythonhosted.org/packages/b9/59/ceb93e4ec215290d275d641957ff1aa858ab2865cc95696cbd84a8c8655f/spacy_pkuseg-1.0.2-cp314-cp314-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl",
+        "aarch64": "https://files.pythonhosted.org/packages/01/c2/96248fe0b670aec9dd30c29c19869485f7ee513b4dd5889e572426586112/spacy_pkuseg-1.0.2-cp314-cp314-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl"
+      },
+      "sha256": {
+        "x86_64": "9cf4722e20a0d44cc9e0d1db336bd4fcf67753c0a5e802b24fd61fb5c35e7ab5",
+        "aarch64": "ea09506e7160d65af916c863b20a12acbdbb6d361d96374a64890bd462662ff2"
+      },
+      "released": "2026-10-26"
+    },
+    {
+      "unpack": "site-spacy_pkuseg.whl",
+      "to": "site"
+    },
+    {
+      "fetch": "site-srsly.whl",
+      "url": {
+        "x86_64": "https://files.pythonhosted.org/packages/53/da/a9e2c02f39863fe5dcd4e20f8df6e5b53f2be6e623b98a5f7a89e0facf25/srsly-2.5.6-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+        "aarch64": "https://files.pythonhosted.org/packages/97/63/498516e6d2678906c69615a67b7da268aa56d4ba83fa7ac36ff38352be7d/srsly-2.5.6-cp314-cp314-manylinux2014_aarch64.manylinux_2_17_aarch64.whl"
+      },
+      "sha256": {
+        "x86_64": "7688387c2492c64983b72d8a108a8d6be66578ab304bbd07b1ea37a185398f0d",
+        "aarch64": "a0b0fcab1db60e20025b56811e151bbb4fbdf2a7348d2f24a88c7bce077b1dd8"
+      },
+      "released": "2026-11-03"
+    },
+    {
+      "unpack": "site-srsly.whl",
+      "to": "site"
+    },
+    {
+      "fetch": "site-sympy.whl",
+      "url": "https://files.pythonhosted.org/packages/a2/09/77d55d46fd61b4a135c444fc97158ef34a095e5681d0a6c10b75bf356191/sympy-1.14.0-py3-none-any.whl",
+      "sha256": "e091cc3e99d2141a0ba2847328f5479b05d94a6635cb96148ccb3f34671bd8f5",
+      "released": "2025-04-27"
+    },
+    {
+      "unpack": "site-sympy.whl",
+      "to": "site"
+    },
+    {
+      "fetch": "site-threadpoolctl.whl",
+      "url": "https://files.pythonhosted.org/packages/54/1b/831f2de4840a25db1dd7b1afea433ccafe6bb10aca07e13264f2079462d0/threadpoolctl-3.8.0-py3-none-any.whl",
+      "sha256": "f1b49c82704d50f13ffae019c727b0fa4f6791a58f48f06a09c45face1be66da",
+      "released": "2026-11-05"
+    },
+    {
+      "unpack": "site-threadpoolctl.whl",
+      "to": "site"
+    },
+    {
+      "fetch": "site-tokenizers.whl",
+      "url": {
+        "x86_64": "https://files.pythonhosted.org/packages/2e/76/932be4b50ef6ccedf9d3c6639b056a967a86258c6d9200643f01269211ca/tokenizers-0.22.2-cp39-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+        "aarch64": "https://files.pythonhosted.org/packages/d6/84/7990e799f1309a8b87af6b948f31edaa12a3ed22d11b352eaf4f4b2e5753/tokenizers-0.22.2-cp39-abi3-manylinux_2_17_aarch64.manylinux2014_aarch64.whl"
+      },
+      "sha256": {
+        "x86_64": "369cc9fc8cc10cb24143873a0d95438bb8ee257bb80c71989e3ee290e8d72c67",
+        "aarch64": "2249487018adec45d6e3554c71d46eb39fa8ea67156c640f7513eb26f318cec7"
+      },
+      "released": "2026-01-05"
+    },
+    {
+      "unpack": "site-tokenizers.whl",
+      "to": "site"
+    },
+    {
+      "fetch": "site-tqdm.whl",
+      "url": "https://files.pythonhosted.org/packages/a7/03/921a3d3c75785aca9ebfbfcabfbc3a1be12e2ab5265deb026d55a5a3f83e/tqdm-4.70.1-py3-none-any.whl",
+      "sha256": "c293e525e6fef9c20e8728fd4612df02a0aa31bb5fe91ecd93e123b1b7bffa73",
+      "released": "2026-09-11"
+    },
+    {
+      "unpack": "site-tqdm.whl",
+      "to": "site"
+    },
+    {
+      "fetch": "site-transformers.whl",
+      "url": "https://files.pythonhosted.org/packages/4e/93/79754b0ca486e556c2b95d4f5afc66aaf4b260694f3d6e1b51da2d036691/transformers-5.2.0-py3-none-any.whl",
+      "sha256": "9ecaf243dc45bee11a7d93f8caf03746accc0cb069181bbf4ad8566c53e854b4",
+      "released": "2026-02-16"
+    },
+    {
+      "unpack": "site-transformers.whl",
+      "to": "site"
+    },
+    {
+      "fetch": "site-typing_extensions.whl",
+      "url": "https://files.pythonhosted.org/packages/49/d3/b8441a820a491ddfc024b0b0cf0393375b75ea13866d9c66727e54c2fc80/typing_extensions-4.16.0-py3-none-any.whl",
+      "sha256": "481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8",
+      "released": "2026-07-02"
+    },
+    {
+      "unpack": "site-typing_extensions.whl",
+      "to": "site"
+    },
+    {
+      "fetch": "site-urllib3.whl",
+      "url": "https://files.pythonhosted.org/packages/92/9d/c4e665119135114480843e7ab388fa94d8480650450e6f8e26b70d323a4c/urllib3-2.8.0-py3-none-any.whl",
+      "sha256": "0cf3cae568d36aa9576b28dfb35f11328f1cb974ca7647d9475ebb86c75ac6e3",
+      "released": "2026-09-15"
+    },
+    {
+      "unpack": "site-urllib3.whl",
+      "to": "site"
+    },
+    {
+      "remove": [
+        "site/**/tests",
+        "site/*.data",
+        "site/torch/test",
+        "site/torch/include",
+        "site/torch/bin/test_*",
+        "site/torch/bin/*Test",
+        "site/torch/bin/protoc*",
+        "site/torch/bin/upgrader_models"
+      ]
+    },
+    {
+      "write": "libexec/voice_torch_tts.py",
+      "text": "\"\"\"voice-torch-tts: the PyTorch text-to-speech engines (the toolchain voice-torch, its libraries in site/). say -e\nchatterbox and voice-serve of the toolchain voice start it; it can be run alone too.\n\n  voice-torch-tts --engines                         the engines, one a line\n  voice-torch-tts -e chatterbox -l de -o out.wav -- \"Guten Morgen.\"\n  voice-torch-tts -e chatterbox --ref me.wav -o out.wav -- \"Cloned from a reference recording.\"\n  voice-torch-tts -e chatterbox --fetch [-l de]     fetch the weights only\n  voice-torch-tts --check                           load the engines' code, no weights\n\nEngines (Resemble AI, MIT, weights MIT on Hugging Face, fetched on first use into the Hugging Face cache, pinned\nto a revision; --model FOLDER takes a local checkpoint folder instead):\n  chatterbox        English (0.5B, ~3 GB of weights); with --lang other than en: the multilingual model (23\n                    languages: ar da de el en es fi fr he hi it ja ko ms nl no pl pt ru sv sw tr zh; ~3 GB)\n  chatterbox-turbo  English, 350M, faster (~2.8 GB)\nEach output carries Resemble AI's Perth watermark (inaudible), as the library adds it.\n\"\"\"\n\nfrom __future__ import annotations\n\nimport argparse\nimport os\nimport sys\nimport time\nfrom pathlib import Path\n\nos.environ.setdefault(\"HF_HUB_DISABLE_TELEMETRY\", \"1\")\nos.environ.setdefault(\"HF_HUB_DISABLE_IMPLICIT_TOKEN\", \"1\")\nos.environ.setdefault(\"TOKENIZERS_PARALLELISM\", \"false\")\n\n# (repository, revision, files) of each model: the revision is pinned, as the toolchain's other models are.\nMODELS = {\n    \"chatterbox\": (\"ResembleAI/chatterbox\", \"5bb1f6ee58e50c3b8d408bc82a6d3740c2db6e18\",\n                   [\"ve.safetensors\", \"t3_cfg.safetensors\", \"s3gen.safetensors\", \"tokenizer.json\", \"conds.pt\"]),\n    \"chatterbox-multilingual\": (\"ResembleAI/chatterbox\", \"5bb1f6ee58e50c3b8d408bc82a6d3740c2db6e18\",\n                                [\"ve.pt\", \"t3_mtl23ls_v2.safetensors\", \"s3gen.pt\",\n                                 \"grapheme_mtl_merged_expanded_v1.json\", \"conds.pt\", \"Cangjie5_TC.json\"]),\n    \"chatterbox-turbo\": (\"ResembleAI/chatterbox-turbo\", \"749d1c1a46eb10492095d68fbcf55691ccf137cd\",\n                         [\"ve.safetensors\", \"t3_turbo_v1.safetensors\", \"t3_turbo_v1.yaml\", \"s3gen_meanflow.safetensors\",\n                          \"conds.pt\", \"added_tokens.json\", \"merges.txt\",\n                          \"special_tokens_map.json\", \"tokenizer_config.json\", \"vocab.json\"]),\n}\nENGINES = (\"chatterbox\", \"chatterbox-turbo\")\n\n\ndef say(message: str) -> None:\n    print(f\"voice-torch-tts: {message!s}\", file=sys.stderr, flush=True)\n\n\ndef offline() -> bool:\n    return any(os.environ.get(name, \"\") not in (\"\", \"0\", \"false\") for name in (\"VOICE_OFFLINE\", \"HF_HUB_OFFLINE\"))\n\n\ndef model_for(engine: str, lang: str) -> str:\n    if engine == \"chatterbox\" and lang and lang.split(\"_\")[0].lower() != \"en\":\n        return \"chatterbox-multilingual\"\n    return engine\n\n\ndef weights(name: str) -> Path:\n    \"\"\"The folder of model NAME's files in the Hugging Face cache, fetched first unless it is there (offline: only\n    what is there).\"\"\"\n    from huggingface_hub import hf_hub_download\n    repo, revision, files = MODELS[name]\n    folder = None\n    for file in files:\n        try:\n            path = hf_hub_download(repo, file, revision=revision, local_files_only=True)\n        except Exception:  # noqa: BLE001 - not in the cache yet\n            if offline():\n                raise SystemExit(f\"voice-torch-tts: offline: {repo!s} {file!s} is not in the Hugging Face cache \"\n                                 f\"({os.environ.get('HF_HOME') or '~/.cache/huggingface'}); fetch it first\") from None\n            say(f\"fetching {repo!s}/{file!s} (revision {revision[:12]!s})\")\n            path = hf_hub_download(repo, file, revision=revision)\n        folder = Path(path).parent\n    return folder\n\n\ndef read_audio(path, sr=22050, mono=True, offset=0.0, duration=None, **_ignored):\n    \"\"\"librosa.load without audioread (its aifc/sunau modules are not here: sandbox-ai's 64 sources): soundfile reads\n    WAV, FLAC, OGG and MP3, soxr resamples. Chatterbox reads its reference recording with it.\"\"\"\n    import librosa\n    import soundfile\n    data, rate = soundfile.read(str(path), dtype=\"float32\", always_2d=True)\n    data = data[int(offset * rate):][:int(duration * rate) if duration else None]\n    data = data.mean(axis=1) if mono else data.T\n    if sr and sr != rate:\n        data = librosa.resample(data, orig_sr=rate, target_sr=sr)\n    return data, (sr or rate)\n\n\ndef load(name: str, model: str | None):\n    import librosa\n    import torch\n    librosa.load = read_audio\n    torch.set_num_threads(int(os.environ.get(\"VOICE_THREADS\") or min(os.cpu_count() or 4, 8)))\n    folder = Path(model).expanduser() if model else weights(name)\n    if not folder.is_dir():\n        raise SystemExit(f\"voice-torch-tts: --model {model!s}: not a folder of a {name!s} checkpoint\")\n    if name == \"chatterbox-multilingual\":\n        from chatterbox import mtl_tts\n        # chatterbox-tts 0.1.7's multilingual generate keeps speech tokens past the vocoder's 6561 (its English one\n        # drops them): S3Gen then fails with \"index out of range in self\". Dropped here as tts.py does.\n        if not getattr(mtl_tts.drop_invalid_tokens, \"voice_wrapped\", False):\n            original = mtl_tts.drop_invalid_tokens\n\n            def drop_invalid_tokens(tokens):\n                tokens = original(tokens)\n                return tokens[tokens < 6561]\n            drop_invalid_tokens.voice_wrapped = True\n            mtl_tts.drop_invalid_tokens = drop_invalid_tokens\n        return mtl_tts.ChatterboxMultilingualTTS.from_local(folder, \"cpu\")\n    if name == \"chatterbox-turbo\":\n        from chatterbox.tts_turbo import ChatterboxTurboTTS\n        return ChatterboxTurboTTS.from_local(folder, \"cpu\")\n    from chatterbox.tts import ChatterboxTTS\n    return ChatterboxTTS.from_local(folder, \"cpu\")\n\n\ndef main(argv=None) -> int:\n    parser = argparse.ArgumentParser(prog=\"voice-torch-tts\", description=\"PyTorch text-to-speech engines (CPU).\")\n    parser.add_argument(\"--engines\", action=\"store_true\", help=\"list the engines, then exit\")\n    parser.add_argument(\"-e\", \"--engine\", default=\"chatterbox\", choices=ENGINES)\n    parser.add_argument(\"-l\", \"--lang\", default=\"en\")\n    parser.add_argument(\"-o\", \"--output\", default=\"out.wav\")\n    parser.add_argument(\"-m\", \"--model\", help=\"a local checkpoint folder (as the engine's Hugging Face repository)\")\n    parser.add_argument(\"-v\", \"--voice\", help=\"(not used: the voice is the reference's, or the model's own)\")\n    parser.add_argument(\"--ref\", help=\"a reference recording (5-10 s) to clone the voice of\")\n    parser.add_argument(\"--speed\", type=float, default=1.0, help=\"(chatterbox has no speed: 1.0 only)\")\n    parser.add_argument(\"--exaggeration\", type=float, default=0.5, help=\"emotion, 0.25-2 (chatterbox)\")\n    parser.add_argument(\"--cfg-weight\", type=float, default=0.5, help=\"pace/adherence, 0-1 (chatterbox)\")\n    parser.add_argument(\"--fetch\", action=\"store_true\", help=\"fetch the weights, then exit\")\n    parser.add_argument(\"--check\", action=\"store_true\", help=\"load the engines' code (no weights), then exit\")\n    parser.add_argument(\"text\", nargs=\"*\")\n    args = parser.parse_args(argv)\n    if args.engines:\n        print(\"\\n\".join(ENGINES))\n        return 0\n    if args.check:\n        import torch\n        from chatterbox.mtl_tts import ChatterboxMultilingualTTS  # noqa: F401 - that it loads is the check\n        from chatterbox.tts import ChatterboxTTS  # noqa: F401\n        from chatterbox.tts_turbo import ChatterboxTurboTTS  # noqa: F401\n        print(f\"torch {torch.__version__!s}, {torch.get_num_threads()!s} threads, chatterbox loads; \"\n              f\"{float((torch.ones(2, 2) @ torch.ones(2, 2)).sum())!s}\")\n        return 0\n    name = model_for(args.engine, args.lang)\n    if args.fetch:\n        print(weights(name))\n        return 0\n    text = \" \".join(args.text).strip()\n    if not text:\n        parser.error(\"no text\")\n    if args.speed != 1.0:\n        say(f\"--speed {args.speed}: {args.engine!s} has no speed setting; spoken at 1.0\")\n    started = time.time()\n    tts = load(name, args.model)\n    loaded = time.time()\n    options = {\"audio_prompt_path\": args.ref} if args.ref else {}\n    if name == \"chatterbox-multilingual\":\n        wav = tts.generate(text, language_id=args.lang.split(\"_\")[0].lower(), exaggeration=args.exaggeration,\n                           cfg_weight=args.cfg_weight, **options)\n    elif name == \"chatterbox-turbo\":\n        wav = tts.generate(text, **options)\n    else:\n        wav = tts.generate(text, exaggeration=args.exaggeration, cfg_weight=args.cfg_weight, **options)\n    import soundfile\n    samples = wav.squeeze().detach().cpu().numpy()\n    soundfile.write(args.output, samples, tts.sr)\n    say(f\"{name!s}: {len(samples) / tts.sr:.2f} s of audio; loaded in {loaded - started:.1f} s, spoken in \"\n        f\"{time.time() - loaded:.1f} s (RTF {(time.time() - loaded) / max(len(samples) / tts.sr, 1e-6):.2f})\")\n    return 0\n\n\nif __name__ == \"__main__\":\n    sys.exit(main())\n",
+      "mode": "644"
+    },
+    {
+      "write": "README.md",
+      "text": "# The toolchain voice-torch\n\nResemble AI's Chatterbox (MIT, weights MIT) on PyTorch's CPU build: text to speech with voice cloning, English and 23\nlanguages. It adds the engines `chatterbox` and `chatterbox-turbo` to the toolchain `voice` (required with it):\n`say`, `voice-serve` and `say --list` find it at `/opt/toolchains/voice-torch`. Its libraries are in `site/` (their\npins differ from voice's); `voice-torch-tts` runs them in a process of its own. No telemetry.\n\n```bash\nsay -e chatterbox -o hi.wav \"Hello, this is Chatterbox.\"               # English\nsay -e chatterbox -l de -o hallo.wav \"Guten Morgen, wie geht es dir?\"   # the multilingual model\nsay -e chatterbox --ref me.wav -o me2.wav \"Cloned from five seconds of me.\"   # voice cloning (5-10 s of speech)\nsay -e chatterbox-turbo -o fast.wav \"Faster, English only.\"\nvoice-torch-tts -e chatterbox -l en --exaggeration 0.7 --cfg-weight 0.3 -o out.wav -- \"More expressive.\"\nvoice-torch-tts -e chatterbox --fetch -l de          # fetch the weights now (else on first use)\nvoice-torch-tts --check ; voice-torch-tts --engines  # the code loads (no weights); the engines\ncurl -s localhost:8880/v1/audio/speech -d '{\"model\":\"chatterbox\",\"input\":\"Hi.\",\"language\":\"en\"}' -o hi.mp3   # voice-serve\n```\n\n| engine | model | languages | weights |\n|---|---|---|---|\n| `chatterbox` with `-l en` | Chatterbox (0.5B) | English | ~3 GB |\n| `chatterbox` with another `-l` | Chatterbox multilingual | ar da de el en es fi fr he hi it ja ko ms nl no pl pt ru sv sw tr zh | ~3 GB |\n| `chatterbox-turbo` | Chatterbox Turbo (350M) | English | ~2.8 GB |\n\n- Weights come on first use from huggingface.co into the Hugging Face cache (`$HF_HOME`, `~/.cache/huggingface`),\n  at pinned revisions; `--offline` / `HF_HUB_OFFLINE=1` uses only what is there; `--model FOLDER` (or `say -m\n  FOLDER -e chatterbox`) takes a checkpoint folder of your own (the files of the engine's Hugging Face repository).\n- Slow on a CPU (several seconds of work per second of speech) and ~4 GB of memory a model. `VOICE_THREADS` sets the\n  threads (default: the CPUs, at most 8).\n- Every output carries Resemble AI's inaudible Perth watermark, as the library adds it.\n- Measured (aarch64, 4 CPUs): English and cloning are good (Whisper hears them back word for word), ~20 s to load,\n  RTF 6-9. The multilingual model sometimes runs on past the sentence (German: extra words or minutes of babble):\n  check the length, try again, or use Piper's Thorsten (`say -l de`) for German you need to rely on.\n- Japanese in the multilingual model needs pykakasi, which is not here (sandbox-ai takes at most 64 sources a\n  toolchain, and voice-torch has 64): the other 22 languages work.\n\nPython:\n\n```python\n# PYTHONPATH=/opt/toolchains/voice-torch/site python3\nfrom chatterbox.tts import ChatterboxTTS\nimport soundfile\ntts = ChatterboxTTS.from_pretrained(device=\"cpu\")      # or .from_local(FOLDER, \"cpu\")\nwav = tts.generate(\"Hello from Python.\", audio_prompt_path=\"me.wav\")\nsoundfile.write(\"py.wav\", wav.squeeze().numpy(), tts.sr)\n```\n",
+      "mode": "644"
+    },
+    {
+      "write": "bin/voice-torch-tts",
+      "text": "#!/bin/sh\n# sandbox-ai-mcp toolchain voice-torch: Chatterbox on the toolchain python 3.14, with its own libraries (site/).\nP={prefix}\nPY=/opt/toolchains/python/bin/python3.14\nif [ ! -x \"$PY\" ]; then\n  echo \"voice-torch-tts: needs the toolchain python 3.14 (attached with voice-torch; its libraries are built for 3.14)\" >&2\n  exit 127\nfi\nPYTHONPATH=$P/site\nexport PYTHONPATH\nexec \"$PY\" -s \"$P/libexec/voice_torch_tts.py\" \"$@\"\n",
+      "mode": "755"
+    },
+    {
+      "write": "bin/voice-torch-help",
+      "text": "#!/bin/sh\n# sandbox-ai-mcp toolchain voice-torch: how to use it.\ncat {prefix}/README.md\n",
+      "mode": "755"
+    },
+    {
+      "write": "NOTICE.txt",
+      "text": "The toolchain voice-torch, as sandbox-ai-mcp builds it: each component below is the upstream release\nunchanged, pinned by its hash in the entry's \"sources\". Licence texts: site/*.dist-info.\n\nThe Python libraries (site/): torch and torchaudio, the CPU builds of download.pytorch.org; the rest wheels\nof PyPI:\n  torch 2.15.0+cpu                      BSD-3-Clause\n  torchaudio 2.11.0+cpu                 BSD-3-Clause\n  anyio 4.16.0                          MIT\n  audioread 3.1.0                       MIT\n  catalogue 2.0.10                      MIT License\n  certifi 2026.11.20                    Mozilla Public License 2.0 (MPL 2.0)\n  cffi 2.1.1                            MIT-0\n  charset-normalizer 3.5.3              MIT\n  chatterbox-tts 0.1.7                  MIT License\n  click 8.5.1                           BSD-3-Clause\n  cloudpickle 3.1.3                     BSD-3-Clause\n  conformer 0.3.2                       MIT License\n  decorator 5.3.2                       BSD-2-Clause\n  diffusers 0.29.0                      Apache Software License\n  einops 0.8.2                          MIT License\n  filelock 4.5.3                        MIT\n  h11 0.16.0                            MIT License\n  httpcore 1.0.9                        BSD-3-Clause\n  httpx 0.29.0                          BSD-3-Clause\n  huggingface-hub 1.33.0                Apache Software License\n  idna 3.22                             BSD-3-Clause\n  jinja2 3.1.6                          BSD License\n  joblib 1.6.0                          BSD-3-Clause\n  lazy-loader 0.6                       BSD-3-Clause\n  librosa 0.11.0                        ISC License (ISCL)\n  llvmlite 0.50.0                       BSD-2-Clause AND Apache-2.0 WITH LLVM-exception\n  markupsafe 3.0.4                      BSD-3-Clause\n  ml-dtypes 0.7.0                       Apache-2.0\n  mpmath 1.3.0                          BSD License\n  msgpack 1.2.4                         Apache-2.0\n  narwhals 2.31.0                       MIT\n  numba 0.68.1                          BSD License\n  numpy 2.5.5                           BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0\n  omegaconf 2.4.0                       BSD License\n  onnx 1.23.2                           Apache-2.0\n  packaging 26.4                        Apache-2.0 OR BSD-2-Clause\n  pillow 13.0.0                         MIT-CMU\n  platformdirs 4.14.10                  MIT\n  pooch 1.9.0                           BSD-3-Clause\n  protobuf 7.37.0                       BSD-3-Clause\n  pycparser 3.12                        BSD-3-Clause\n  pygments 2.21.0                       BSD-2-Clause\n  pyloudnorm 0.2.0                      MIT\n  pyyaml 6.0.4                          MIT License\n  regex 2026.12.10                      Apache-2.0 AND CNRI-Python\n  requests 2.34.2                       Apache Software License\n  resemble-perth 1.0.1                  MIT License\n  rich 15.0.0                           MIT License\n  s3tokenizer 0.3.0                     Apache2.0\n  safetensors 0.5.3                     Apache Software License\n  scikit-learn 1.10.0                   BSD-3-Clause\n  scipy 1.18.1                          BSD License\n  setuptools 80.10.2                    MIT\n  soundfile 0.14.0                      BSD License\n  soxr 1.2.0                            LGPL-2.1-or-later\n  spacy-pkuseg 1.0.2                    MIT License\n  srsly 2.5.6                           MIT License\n  sympy 1.14.0                          BSD License\n  threadpoolctl 3.8.0                   BSD-3-Clause\n  tokenizers 0.22.2                     Apache Software License\n  tqdm 4.70.1                           MPL-2.0 AND MIT\n  transformers 5.2.0                    Apache 2.0 License\n  typing-extensions 4.16.0              PSF-2.0\n  urllib3 2.8.0                         MIT\n  (torch's test suite, test programs, protoc and C++ headers are left out)\n\nFetched on first use into the Hugging Face cache, at pinned revisions: Chatterbox, Chatterbox multilingual and\nChatterbox Turbo (Resemble AI, MIT).\n",
+      "mode": "644"
+    }
+  ],
+  "smoke": [
+    {
+      "run": "voice-torch-tts --engines && voice-torch-tts --check",
+      "expect": "chatterbox loads"
+    },
+    {
+      "run": "voice-torch-help | head -n 1",
+      "expect": "# The toolchain voice-torch"
+    },
+    {
+      "run": "say --list | grep chatterbox",
+      "expect": "chatterbox"
+    }
+  ],
+  "notes": "A toolchain of its own, not a part of voice: sandbox-ai takes at most 64 sources an entry, and Chatterbox needs 64 wheels (voice has 56 sources); their pins differ from voice's too (transformers 5.2 wants huggingface-hub 1.x). torch and torchaudio are PyTorch's CPU builds (PyPI's are CUDA builds that pull gigabytes of NVIDIA libraries). Left out of the resolution: gradio (Chatterbox's demo UI), pre-commit (s3tokenizer's development tool), hf-xet, and what the engines do not import (TORCH_DROPPED in scripts/voice_recipe.py)."
+}

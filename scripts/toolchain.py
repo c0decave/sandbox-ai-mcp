@@ -262,6 +262,9 @@ def local_problems(recipe: dict, today: datetime.date) -> list[str]:
     steps = recipe.get("build")
     if not isinstance(steps, list) or not steps:
         return found + ["build must be a list of steps"]
+    downloads = sum(1 for step in steps if isinstance(step, dict) and "fetch" in step)
+    if downloads > ENTRY_SOURCES:  # each is one of the entry's "sources"; sandbox-ai leaves such an entry out
+        found.append(f"{downloads} downloads: sandbox-ai takes at most {ENTRY_SOURCES} sources an entry")
     fetched, unpacked_files = set(), set()
     for index, step in enumerate(steps, 1):
         verbs = [verb for verb in VERBS if isinstance(step, dict) and verb in step]
@@ -396,14 +399,21 @@ def min_age(name) -> int:
     return 0 if name in AGE_EXEMPT else MIN_AGE_DAYS
 
 
+# What sandbox-ai takes of an entry (its sandbox/toolchains.py: LIMITS["sources"], TEXT_KEYS of at most 1000
+# characters): an entry past them is left out of its catalog ("sources must be a list ...", "description must be a
+# text").
+ENTRY_SOURCES = 64
+ENTRY_TEXT = 1000
+
+
 def problems_of(recipe: dict, today: datetime.date) -> list[str]:
     """What is wrong with a toolchain.json, without a download: keys, pins of each architecture, release dates."""
     found, name = [], recipe.get("name")
     for key in ("version", "title", "description", "license", "homepage"):
         if not isinstance(recipe.get(key), str) or not recipe[key]:
             found.append(f"{key} is missing")
-        elif len(recipe[key]) > 1000:  # (sandbox-ai's toolchains.validate_entry leaves such an entry out)
-            found.append(f"{key} is longer than 1000 characters")
+        elif key != "version" and len(recipe[key]) > ENTRY_TEXT:  # sandbox-ai leaves such an entry out
+            found.append(f"{key} is longer than sandbox-ai takes ({len(recipe[key])} > {ENTRY_TEXT} characters)")
     watch = recipe.get("watch")
     if watch is not None and not (isinstance(watch, dict) and len(set(watch) & {"github", "pypi"}) == 1 and
                                   set(watch) <= set(WATCH) and ("sums" not in watch or "github" in watch) and
@@ -428,6 +438,9 @@ def problems_of(recipe: dict, today: datetime.date) -> list[str]:
     steps = recipe.get("build")
     if not isinstance(steps, list) or not steps:
         return found + ["build must be a list of steps"]
+    downloads = sum(1 for step in steps if isinstance(step, dict) and "fetch" in step)
+    if downloads > ENTRY_SOURCES:  # each is one of the entry's "sources"; sandbox-ai leaves such an entry out
+        found.append(f"{downloads} downloads: sandbox-ai takes at most {ENTRY_SOURCES} sources an entry")
     fetched, verified, used = {}, set(), set()
     every_arch = arches
     for index, step in enumerate(steps, 1):
