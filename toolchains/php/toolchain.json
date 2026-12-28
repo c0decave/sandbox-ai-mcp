@@ -1,0 +1,576 @@
+{
+  "name": "php",
+  "version": "8.5.13",
+  "title": "PHP and Composer",
+  "description": "PHP 8.5.13 for the command line - one static binary (StaticPHP's build \"common\") with mbstring, curl, openssl, pdo_sqlite, sqlite3, zip, xml/dom/simplexml/xmlwriter, json, gd, gmp, bcmath, pgsql/mysql, redis, apcu, OPcache, sockets, pcntl, soap - and Composer 2.11.4. Not in it: intl (Symfony's polyfills cover part), sodium, readline, xdebug; no extension loads at run time. Packages: Packagist and GitHub. No update check, no telemetry; composer self-update is refused. php-help says how.",
+  "license": "PHP-3.01 AND MIT AND Apache-2.0 AND curl AND BSD-3-Clause AND (LGPL-3.0-or-later OR GPL-2.0-or-later) AND LGPL-2.1-or-later AND PostgreSQL AND Zlib",
+  "homepage": "https://www.php.net",
+  "arches": [
+    "x86_64",
+    "aarch64"
+  ],
+  "commands": {
+    "php": "bin/php",
+    "composer": "bin/composer",
+    "php-help": "bin/php-help"
+  },
+  "env": {},
+  "caches": {},
+  "hosts": [
+    "repo.packagist.org",
+    "packagist.org"
+  ],
+  "allow": [
+    "github"
+  ],
+  "needs": {
+    "glibc": null,
+    "libraries": []
+  },
+  "requires": [],
+  "build": [
+    {
+      "fetch": "php.tar.gz",
+      "url": "https://dl.static-php.dev/v3/php-bin/common/php-8.5.13-cli-linux-{arch}.tar.gz",
+      "sha256": {
+        "x86_64": "4ca44366c128abdde7a1ce8f26dfcde0f6d26e7c1a6f224f02c01dbdc0eeb35f",
+        "aarch64": "aaf73633023221c7d5856f0dff880f643c54947b7ece96dc9386aa6f4362af7d"
+      },
+      "released": "2026-11-22"
+    },
+    {
+      "unpack": "php.tar.gz",
+      "to": "bin"
+    },
+    {
+      "chmod": "bin/php",
+      "mode": "755"
+    },
+    {
+      "fetch": "composer.phar",
+      "url": "https://getcomposer.org/download/2.11.4/composer.phar",
+      "sha256": "564e8ef1c09f08d3e3244b652e61379ee5153a8ea014debce0490ac9f81ec8de",
+      "released": "2026-12-09",
+      "mirrors": [
+        "https://github.com/composer/composer/releases/download/2.11.4/composer.phar"
+      ]
+    },
+    {
+      "copy": "composer.phar",
+      "to": "libexec/composer.phar",
+      "mode": "644"
+    },
+    {
+      "write": "bin/composer",
+      "text": "#!/bin/sh\n# sandbox-ai-mcp toolchain php: Composer 2.11.4 (the pinned composer.phar of getcomposer.org) on this toolchain's php.\n# The toolchain is read-only: self-update (and its abbreviations) is refused here rather than asking getcomposer.org.\nskip=\nfor a in \"$@\"; do\n  if [ -n \"$skip\" ]; then skip=; continue; fi\n  case $a in\n    -d|--working-dir) skip=1 ;;\n    -*) ;;\n    self*) echo \"composer: self-update is off: Composer 2.11.4 is part of the read-only toolchain php (a newer one comes with a newer toolchain: sandbox-ai toolchain update php)\" >&2\n           exit 1 ;;\n    *) break ;;\n  esac\ndone\nexec {prefix}/bin/php {prefix}/libexec/composer.phar \"$@\"\n",
+      "mode": "755"
+    },
+    {
+      "fetch": "php-LICENSE",
+      "url": "https://raw.githubusercontent.com/php/php-src/46bcb661df53d9ded93fef239e15707bf7cea2e9/LICENSE",
+      "sha256": "b42e4df5e50e6ecda1047d503d6d91d71032d09ed1027ba1ef29eed26f890c5a"
+    },
+    {
+      "copy": "php-LICENSE",
+      "to": "licenses/php/LICENSE",
+      "mode": "644"
+    },
+    {
+      "fetch": "composer-LICENSE",
+      "url": "https://raw.githubusercontent.com/composer/composer/d55fa03e49a8196d671e0a2ad8358b642ae85f2e/LICENSE",
+      "sha256": "7855ac293067aebe7e51afdd23b9dea54b8be24187dbecc9b9142581c37f596c"
+    },
+    {
+      "copy": "composer-LICENSE",
+      "to": "licenses/composer/LICENSE",
+      "mode": "644"
+    },
+    {
+      "fetch": "spc-attr.txt",
+      "url": "https://dl.static-php.dev/v3/php-bin/common/license/attr_LICENSE.txt",
+      "sha256": "5decad7e58d90d44335bf2f45ce27563bd911065c6a1a02dfa7647c4efee75c8"
+    },
+    {
+      "copy": "spc-attr.txt",
+      "to": "licenses/static-php/attr_LICENSE.txt",
+      "mode": "644"
+    },
+    {
+      "fetch": "spc-brotli.txt",
+      "url": "https://dl.static-php.dev/v3/php-bin/common/license/brotli_LICENSE.txt",
+      "sha256": "3d180008e36922a4e8daec11c34c7af264fed5962d07924aea928c38e8663c94"
+    },
+    {
+      "copy": "spc-brotli.txt",
+      "to": "licenses/static-php/brotli_LICENSE.txt",
+      "mode": "644"
+    },
+    {
+      "fetch": "spc-bzip2.txt",
+      "url": "https://dl.static-php.dev/v3/php-bin/common/license/bzip2_LICENSE.txt",
+      "sha256": "d572faac0098a07d00e299803df4acc61036ad595f1bd95f2da792f362462a01"
+    },
+    {
+      "copy": "spc-bzip2.txt",
+      "to": "licenses/static-php/bzip2_LICENSE.txt",
+      "mode": "644"
+    },
+    {
+      "fetch": "spc-curl.txt",
+      "url": "https://dl.static-php.dev/v3/php-bin/common/license/curl_LICENSE.txt",
+      "sha256": "82f2f4427d6545ee5aaac4f0b80428da6cc8ba41c2cf5da3a03680ec327b9681"
+    },
+    {
+      "copy": "spc-curl.txt",
+      "to": "licenses/static-php/curl_LICENSE.txt",
+      "mode": "644"
+    },
+    {
+      "fetch": "spc-ext-apcu.txt",
+      "url": "https://dl.static-php.dev/v3/php-bin/common/license/ext-apcu_LICENSE.txt",
+      "sha256": "ecc8b74820c32fb82ddee80446205408585d75d1632ac959fb3cdf8eaf3877b5"
+    },
+    {
+      "copy": "spc-ext-apcu.txt",
+      "to": "licenses/static-php/ext-apcu_LICENSE.txt",
+      "mode": "644"
+    },
+    {
+      "fetch": "spc-ext-igbinary.txt",
+      "url": "https://dl.static-php.dev/v3/php-bin/common/license/ext-igbinary_LICENSE.txt",
+      "sha256": "fea1fcee44deac260242b535e9da96c339d7568a35d59f5aa2b752a578b6110a"
+    },
+    {
+      "copy": "spc-ext-igbinary.txt",
+      "to": "licenses/static-php/ext-igbinary_LICENSE.txt",
+      "mode": "644"
+    },
+    {
+      "fetch": "spc-ext-msgpack.txt",
+      "url": "https://dl.static-php.dev/v3/php-bin/common/license/ext-msgpack_LICENSE.txt",
+      "sha256": "ea5d8371ee33159ed580657b6ab9efdb1100121eb2292dc167aea375db3199d5"
+    },
+    {
+      "copy": "spc-ext-msgpack.txt",
+      "to": "licenses/static-php/ext-msgpack_LICENSE.txt",
+      "mode": "644"
+    },
+    {
+      "fetch": "spc-ext-redis.txt",
+      "url": "https://dl.static-php.dev/v3/php-bin/common/license/ext-redis_LICENSE.txt",
+      "sha256": "24e8e3a9529204ead9422fa17cf3ddd75d292a8763b87fdb20591964f2e6ebe0"
+    },
+    {
+      "copy": "spc-ext-redis.txt",
+      "to": "licenses/static-php/ext-redis_LICENSE.txt",
+      "mode": "644"
+    },
+    {
+      "fetch": "spc-ext-zip.txt",
+      "url": "https://dl.static-php.dev/v3/php-bin/common/license/ext-zip_LICENSE.txt",
+      "sha256": "d8d3ec04702c55302a070a040ed7a91980d1468777e7882390b23945baae5f7b"
+    },
+    {
+      "copy": "spc-ext-zip.txt",
+      "to": "licenses/static-php/ext-zip_LICENSE.txt",
+      "mode": "644"
+    },
+    {
+      "fetch": "spc-freetype.txt",
+      "url": "https://dl.static-php.dev/v3/php-bin/common/license/freetype_LICENSE.txt",
+      "sha256": "bd36c8b474855fa294c2ec5c184544478ef3720aad37d65a6296a4f264fd2d3b"
+    },
+    {
+      "copy": "spc-freetype.txt",
+      "to": "licenses/static-php/freetype_LICENSE.txt",
+      "mode": "644"
+    },
+    {
+      "fetch": "spc-gettext.txt",
+      "url": "https://dl.static-php.dev/v3/php-bin/common/license/gettext_LICENSE.txt",
+      "sha256": "20e50fe7aae3e56378ebf0417d9de904f55a0e61e4df315333e632a4d3555d95"
+    },
+    {
+      "copy": "spc-gettext.txt",
+      "to": "licenses/static-php/gettext_LICENSE.txt",
+      "mode": "644"
+    },
+    {
+      "fetch": "spc-gmp.txt",
+      "url": "https://dl.static-php.dev/v3/php-bin/common/license/gmp_LICENSE.txt",
+      "sha256": "e6f4537e9aba6fb633d8a5677a8a805edc9950a009581e2249b1f2aca0b843a9"
+    },
+    {
+      "copy": "spc-gmp.txt",
+      "to": "licenses/static-php/gmp_LICENSE.txt",
+      "mode": "644"
+    },
+    {
+      "fetch": "spc-icu.txt",
+      "url": "https://dl.static-php.dev/v3/php-bin/common/license/icu_LICENSE.txt",
+      "sha256": "e55522d81edc687a341a4411e0776e54ca654e90147f354a90458aaced4116af"
+    },
+    {
+      "copy": "spc-icu.txt",
+      "to": "licenses/static-php/icu_LICENSE.txt",
+      "mode": "644"
+    },
+    {
+      "fetch": "spc-idn2.txt",
+      "url": "https://dl.static-php.dev/v3/php-bin/common/license/idn2_LICENSE.txt",
+      "sha256": "e3a994d82e644b03a792a930f574002658412f62407f5fee083f2555c5f23118"
+    },
+    {
+      "copy": "spc-idn2.txt",
+      "to": "licenses/static-php/idn2_LICENSE.txt",
+      "mode": "644"
+    },
+    {
+      "fetch": "spc-krb5.txt",
+      "url": "https://dl.static-php.dev/v3/php-bin/common/license/krb5_LICENSE.txt",
+      "sha256": "d37fcb886de2ad1c602f61c99c6893bcbd9a1949f54d9a6bb40d191204eb605e"
+    },
+    {
+      "copy": "spc-krb5.txt",
+      "to": "licenses/static-php/krb5_LICENSE.txt",
+      "mode": "644"
+    },
+    {
+      "fetch": "spc-ldap.txt",
+      "url": "https://dl.static-php.dev/v3/php-bin/common/license/ldap_LICENSE.txt",
+      "sha256": "310fe25c858a9515fc8c8d7d1f24a67c9496f84a91e0a0e41ea9975b1371e569"
+    },
+    {
+      "copy": "spc-ldap.txt",
+      "to": "licenses/static-php/ldap_LICENSE.txt",
+      "mode": "644"
+    },
+    {
+      "fetch": "spc-libacl.txt",
+      "url": "https://dl.static-php.dev/v3/php-bin/common/license/libacl_LICENSE.txt",
+      "sha256": "01b1f9f2c8ee648a7a596a1abe8aa4ed7899b1c9e5551bda06da6e422b04aa55"
+    },
+    {
+      "copy": "spc-libacl.txt",
+      "to": "licenses/static-php/libacl_LICENSE.txt",
+      "mode": "644"
+    },
+    {
+      "fetch": "spc-libaom.txt",
+      "url": "https://dl.static-php.dev/v3/php-bin/common/license/libaom_LICENSE.txt",
+      "sha256": "4764a286d8b2faeaf42f4418e7d7a28d58fc8fd4d00a3d0a7f44b0a4099de7f2"
+    },
+    {
+      "copy": "spc-libaom.txt",
+      "to": "licenses/static-php/libaom_LICENSE.txt",
+      "mode": "644"
+    },
+    {
+      "fetch": "spc-libavif.txt",
+      "url": "https://dl.static-php.dev/v3/php-bin/common/license/libavif_LICENSE.txt",
+      "sha256": "165abf92cc04b39e80d29cadea7a6a7e8fddf59407d4ad2616507a7ebe8216f9"
+    },
+    {
+      "copy": "spc-libavif.txt",
+      "to": "licenses/static-php/libavif_LICENSE.txt",
+      "mode": "644"
+    },
+    {
+      "fetch": "spc-libcares.txt",
+      "url": "https://dl.static-php.dev/v3/php-bin/common/license/libcares_LICENSE.txt",
+      "sha256": "460f5e768fda3752ca2169a95df062578a10fb126bfd65f3b9b1a1bed2f84807"
+    },
+    {
+      "copy": "spc-libcares.txt",
+      "to": "licenses/static-php/libcares_LICENSE.txt",
+      "mode": "644"
+    },
+    {
+      "fetch": "spc-libedit.txt",
+      "url": "https://dl.static-php.dev/v3/php-bin/common/license/libedit_LICENSE.txt",
+      "sha256": "9da6c9c74987a36c84302982799d17d2f748ba1c1c0c471425716173c1d07649"
+    },
+    {
+      "copy": "spc-libedit.txt",
+      "to": "licenses/static-php/libedit_LICENSE.txt",
+      "mode": "644"
+    },
+    {
+      "fetch": "spc-libiconv.txt",
+      "url": "https://dl.static-php.dev/v3/php-bin/common/license/libiconv_LICENSE.txt",
+      "sha256": "20e50fe7aae3e56378ebf0417d9de904f55a0e61e4df315333e632a4d3555d95"
+    },
+    {
+      "copy": "spc-libiconv.txt",
+      "to": "licenses/static-php/libiconv_LICENSE.txt",
+      "mode": "644"
+    },
+    {
+      "fetch": "spc-libjpeg.txt",
+      "url": "https://dl.static-php.dev/v3/php-bin/common/license/libjpeg_LICENSE.txt",
+      "sha256": "ba6bceebcba0fdd35488477c2cca8c4632ce82c74dbfbc87d886ce6fc4433579"
+    },
+    {
+      "copy": "spc-libjpeg.txt",
+      "to": "licenses/static-php/libjpeg_LICENSE.txt",
+      "mode": "644"
+    },
+    {
+      "fetch": "spc-liblz4.txt",
+      "url": "https://dl.static-php.dev/v3/php-bin/common/license/liblz4_LICENSE.txt",
+      "sha256": "4bc9c403f6b679cc076dee210e0e21c27b4e8f6d3fb43d85364c76657bfaaac5"
+    },
+    {
+      "copy": "spc-liblz4.txt",
+      "to": "licenses/static-php/liblz4_LICENSE.txt",
+      "mode": "644"
+    },
+    {
+      "fetch": "spc-libpng.txt",
+      "url": "https://dl.static-php.dev/v3/php-bin/common/license/libpng_LICENSE.txt",
+      "sha256": "bdb0a645ea18c60507d0368379b1ac5474b92255fcc2d115e07486a7672ba526"
+    },
+    {
+      "copy": "spc-libpng.txt",
+      "to": "licenses/static-php/libpng_LICENSE.txt",
+      "mode": "644"
+    },
+    {
+      "fetch": "spc-libsodium.txt",
+      "url": "https://dl.static-php.dev/v3/php-bin/common/license/libsodium_LICENSE.txt",
+      "sha256": "508a76d186356c0dd807a670ef510964f8724557024796a2c426c6c0e19ab683"
+    },
+    {
+      "copy": "spc-libsodium.txt",
+      "to": "licenses/static-php/libsodium_LICENSE.txt",
+      "mode": "644"
+    },
+    {
+      "fetch": "spc-libssh2.txt",
+      "url": "https://dl.static-php.dev/v3/php-bin/common/license/libssh2_LICENSE.txt",
+      "sha256": "f7f9633cf9ff2f1333f3d7ce46973a8716a4d2a2815ad56f30d437d5fea7bafe"
+    },
+    {
+      "copy": "spc-libssh2.txt",
+      "to": "licenses/static-php/libssh2_LICENSE.txt",
+      "mode": "644"
+    },
+    {
+      "fetch": "spc-libunistring.txt",
+      "url": "https://dl.static-php.dev/v3/php-bin/common/license/libunistring_LICENSE.txt",
+      "sha256": "a853c2ffec17057872340eee242ae4d96cbf2b520ae27d903e1b2fef1a5f9d1c"
+    },
+    {
+      "copy": "spc-libunistring.txt",
+      "to": "licenses/static-php/libunistring_LICENSE.txt",
+      "mode": "644"
+    },
+    {
+      "fetch": "spc-libwebp.txt",
+      "url": "https://dl.static-php.dev/v3/php-bin/common/license/libwebp_LICENSE.txt",
+      "sha256": "5aec868f669e384a22372a4e8a1a6cd7d44c64cd451f960ca69cc170d1e13acf"
+    },
+    {
+      "copy": "spc-libwebp.txt",
+      "to": "licenses/static-php/libwebp_LICENSE.txt",
+      "mode": "644"
+    },
+    {
+      "fetch": "spc-libxml2.txt",
+      "url": "https://dl.static-php.dev/v3/php-bin/common/license/libxml2_LICENSE.txt",
+      "sha256": "5d4873884a890122a4b9b20ad56ac6f7da1d796a5bfcf04a427970ac96217626"
+    },
+    {
+      "copy": "spc-libxml2.txt",
+      "to": "licenses/static-php/libxml2_LICENSE.txt",
+      "mode": "644"
+    },
+    {
+      "fetch": "spc-libxslt.txt",
+      "url": "https://dl.static-php.dev/v3/php-bin/common/license/libxslt_LICENSE.txt",
+      "sha256": "7e48e290b6bfccc2ec1b297023a1d77f2fd87417f71fbb9f50aabef40a851819"
+    },
+    {
+      "copy": "spc-libxslt.txt",
+      "to": "licenses/static-php/libxslt_LICENSE.txt",
+      "mode": "644"
+    },
+    {
+      "fetch": "spc-libzip.txt",
+      "url": "https://dl.static-php.dev/v3/php-bin/common/license/libzip_LICENSE.txt",
+      "sha256": "84a3444c82344fe8e6e13e5745a3e74dc13abd714d307aa0eb41ae26e51f9ae7"
+    },
+    {
+      "copy": "spc-libzip.txt",
+      "to": "licenses/static-php/libzip_LICENSE.txt",
+      "mode": "644"
+    },
+    {
+      "fetch": "spc-llvm-compiler-rt.txt",
+      "url": "https://dl.static-php.dev/v3/php-bin/common/license/llvm-compiler-rt_LICENSE.txt",
+      "sha256": "1a8f1058753f1ba890de984e48f0242a3a5c29a6a8f2ed9fd813f36985387e8d"
+    },
+    {
+      "copy": "spc-llvm-compiler-rt.txt",
+      "to": "licenses/static-php/llvm-compiler-rt_LICENSE.txt",
+      "mode": "644"
+    },
+    {
+      "fetch": "spc-ncurses.txt",
+      "url": "https://dl.static-php.dev/v3/php-bin/common/license/ncurses_LICENSE.txt",
+      "sha256": "708999f95527e1ffa670c6fce288c6c600cb477dd04afcc1171422b3dd4ee226"
+    },
+    {
+      "copy": "spc-ncurses.txt",
+      "to": "licenses/static-php/ncurses_LICENSE.txt",
+      "mode": "644"
+    },
+    {
+      "fetch": "spc-nghttp2.txt",
+      "url": "https://dl.static-php.dev/v3/php-bin/common/license/nghttp2_LICENSE.txt",
+      "sha256": "6b94f3abc1aabd0c72a7c7d92a77f79dda7c8a0cb3df839a97890b4116a2de2a"
+    },
+    {
+      "copy": "spc-nghttp2.txt",
+      "to": "licenses/static-php/nghttp2_LICENSE.txt",
+      "mode": "644"
+    },
+    {
+      "fetch": "spc-nghttp3.txt",
+      "url": "https://dl.static-php.dev/v3/php-bin/common/license/nghttp3_LICENSE.txt",
+      "sha256": "58cc3fc8c6d6cb2485ab35eb5918e849b5bf1e56522974e106d7a39a88d61dcd"
+    },
+    {
+      "copy": "spc-nghttp3.txt",
+      "to": "licenses/static-php/nghttp3_LICENSE.txt",
+      "mode": "644"
+    },
+    {
+      "fetch": "spc-ngtcp2.txt",
+      "url": "https://dl.static-php.dev/v3/php-bin/common/license/ngtcp2_LICENSE.txt",
+      "sha256": "542dd526d2ea23565f0571cc68df6f05ed11248a90ff0f32de19d8ba589db513"
+    },
+    {
+      "copy": "spc-ngtcp2.txt",
+      "to": "licenses/static-php/ngtcp2_LICENSE.txt",
+      "mode": "644"
+    },
+    {
+      "fetch": "spc-onig.txt",
+      "url": "https://dl.static-php.dev/v3/php-bin/common/license/onig_LICENSE.txt",
+      "sha256": "70ba5469ea0bab6e18a32d7009068f996503168d27be57747e08da34337ff26f"
+    },
+    {
+      "copy": "spc-onig.txt",
+      "to": "licenses/static-php/onig_LICENSE.txt",
+      "mode": "644"
+    },
+    {
+      "fetch": "spc-openssl.txt",
+      "url": "https://dl.static-php.dev/v3/php-bin/common/license/openssl_LICENSE.txt",
+      "sha256": "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a"
+    },
+    {
+      "copy": "spc-openssl.txt",
+      "to": "licenses/static-php/openssl_LICENSE.txt",
+      "mode": "644"
+    },
+    {
+      "fetch": "spc-postgresql.txt",
+      "url": "https://dl.static-php.dev/v3/php-bin/common/license/postgresql_LICENSE.txt",
+      "sha256": "3d6af92ff8a4c2cdf69afb1cf44edea727922f5cd0cf8b5f72b11cdecac8fdfd"
+    },
+    {
+      "copy": "spc-postgresql.txt",
+      "to": "licenses/static-php/postgresql_LICENSE.txt",
+      "mode": "644"
+    },
+    {
+      "fetch": "spc-sqlite.txt",
+      "url": "https://dl.static-php.dev/v3/php-bin/common/license/sqlite_LICENSE.txt",
+      "sha256": "9c6479123f32a1ed50d9a0af203dfe8972e65035b0cdeef436b5f8d0924517fe"
+    },
+    {
+      "copy": "spc-sqlite.txt",
+      "to": "licenses/static-php/sqlite_LICENSE.txt",
+      "mode": "644"
+    },
+    {
+      "fetch": "spc-xz.txt",
+      "url": "https://dl.static-php.dev/v3/php-bin/common/license/xz_LICENSE.txt",
+      "sha256": "616a3ad264ce29b8f1cb97e53037b139d406899ca8d1f799651e17bfa09830b8"
+    },
+    {
+      "copy": "spc-xz.txt",
+      "to": "licenses/static-php/xz_LICENSE.txt",
+      "mode": "644"
+    },
+    {
+      "fetch": "spc-zlib.txt",
+      "url": "https://dl.static-php.dev/v3/php-bin/common/license/zlib_LICENSE.txt",
+      "sha256": "73be3aac4576e17468a4315d385a8387e1c898dbc96de4e55dae04b012eb2b35"
+    },
+    {
+      "copy": "spc-zlib.txt",
+      "to": "licenses/static-php/zlib_LICENSE.txt",
+      "mode": "644"
+    },
+    {
+      "fetch": "spc-zstd.txt",
+      "url": "https://dl.static-php.dev/v3/php-bin/common/license/zstd_LICENSE.txt",
+      "sha256": "7055266497633c9025b777c78eb7235af13922117480ed5c674677adc381c9d8"
+    },
+    {
+      "copy": "spc-zstd.txt",
+      "to": "licenses/static-php/zstd_LICENSE.txt",
+      "mode": "644"
+    },
+    {
+      "write": "README.md",
+      "text": "# The toolchain php (sandbox-ai)\n\nPHP 8.5.13 (command line, one static binary) and Composer 2.11.4, read-only at `/opt/toolchains/php`; `php`,\n`composer` and `php-help` are on PATH. `php-help` prints this file. Everything is command-line: nothing needs a display.\n\nBuilt in (`php -m`): apcu bcmath bz2 calendar ctype curl date dom exif fileinfo filter ftp gd gmp hash iconv igbinary json lexbor libxml mbstring msgpack mysqlnd openssl pcntl pcre PDO pdo_mysql pdo_pgsql pdo_sqlite pgsql Phar posix random redis Reflection session SimpleXML soap sockets SPL sqlite3 standard tokenizer uri xml xmlreader xmlwriter Zend OPcache zip zlib.\n**Not** in it: intl (no prebuilt, verifiable build has both intl and pdo_sqlite - Symfony's polyfills cover\n`Normalizer`, grapheme and IDN functions), sodium (paragonie/sodium_compat), readline, xdebug/pcov (no\ncode coverage), imagick. No extension can be loaded at run time (`extension=`, `dl()`): the binary is static.\n\n## Composer\n\n```sh\ncomposer install                     # a project's composer.json/composer.lock, into ./vendor\ncomposer require --dev phpunit/phpunit\nvendor/bin/phpunit                   # a project's tests (or: composer test, when the project defines it)\ncomposer create-project laravel/laravel app\n```\n\nPackages come from `repo.packagist.org` (opened with the toolchain, with `packagist.org` for `composer audit`),\ntheir archives mostly from GitHub (`--allow-github`) - except in the modes high and paranoid and with `--offline`.\nComposer's cache and global packages go to `~/.cache/composer` and `~/.config/composer` (`composer global require\nX`: its programs in `~/.config/composer/vendor/bin`). Offline: a `path` repository works.\n\n## No update checks\n\n`composer self-update` is refused (Composer is part of the read-only toolchain: a newer one comes with a newer\ntoolchain - sandbox-ai toolchain update php); neither PHP nor Composer checks for updates or sends telemetry\n(`composer diagnose` contacts getcomposer.org and GitHub when you run it).\n\nPHP reads no php.ini of the toolchain (its compiled-in path is /usr/local/etc/php, which sandbox-ai's images do not\nhave): the defaults apply (memory_limit 128M - Composer raises its own; display_errors on the command line). Use\n`php -d memory_limit=1G ...` or `-c FILE` for other settings. TLS certificates: the system's (/etc/ssl/certs).\n",
+      "mode": "644"
+    },
+    {
+      "write": "bin/php-help",
+      "text": "#!/bin/sh\n# sandbox-ai-mcp toolchain php: how to use it\nexec cat {prefix}/README.md\n",
+      "mode": "755"
+    },
+    {
+      "write": "NOTICE.txt",
+      "text": "The toolchain php: PHP 8.5.13 and Composer 2.11.4 as sandbox-ai-mcp builds them.\n\nPHP 8.5.13 (CLI)       PHP-3.01           licenses/php/LICENSE (php-src at its tag php-8.5.13, 46bcb661df53d9ded93fef239e15707bf7cea2e9)\n  StaticPHP's prebuilt static binary of the combination \"common\" (musl, built by static-php/hosted's workflow\n  \"[v3] Build Self-Hosted PHP Binary (Unix)\" on GitHub's runners, run 44999641498 of 2026-11-22, with StaticPHP\n  3.0.0-alpha1 and zig 0.17.1; published at https://dl.static-php.dev/v3/php-bin/common/ with its SHA-256 in version_85.json and\n  .sha256 files). Linked into it statically, each with its licence text in licenses/static-php/ (StaticPHP's own\n  dump of the build's licences): OpenSSL 4.1.0, curl 8.23.0, nghttp2/nghttp3/ngtcp2, libxml2 2.15.4, libxslt,\n  SQLite 3.45.2, libzip, zlib, bzip2, xz, zstd, brotli, Oniguruma, GMP (LGPL-3.0-or-later or GPL-2.0-or-later),\n  libiconv and gettext (LGPL), libpng, libjpeg, libwebp, libavif, libaom, FreeType, libpq (PostgreSQL), c-ares,\n  libssh2, LLVM's compiler-rt, the extensions apcu, igbinary, msgpack, redis and zip; the LGPL libraries' source and\n  the build recipe that relinks them: StaticPHP (github.com/crazywhalecc/static-php-cli, branch v3) and the\n  sources it names.\nComposer 2.11.4      MIT                licenses/composer/LICENSE; the phar of getcomposer.org (equal to the GitHub\n  release's asset), its SHA-256 the published composer.phar.sha256sum, its OpenPGP signature (composer.phar.asc) by\n  the Packagist Conductors' key 161D FBE3 4288 9F01 DDAC 4E61 CBB3 D576 F2A0 946F; the libraries inside the phar\n  (Symfony components, ...) are MIT or BSD licensed, each named in the phar's vendor/composer/installed.json.\n\nAdded: bin/composer (refuses self-update), README.md and bin/php-help.\n",
+      "mode": "644"
+    }
+  ],
+  "smoke": [
+    {
+      "run": "php -r 'echo \"hello from php \", PHP_VERSION, \"\\n\";'",
+      "expect": "hello from php 8.5.13"
+    },
+    {
+      "files": {
+        "check.php": "<?php\nforeach (['mbstring','curl','openssl','pdo_sqlite','sqlite3','zip','xml','dom','json','tokenizer','xmlwriter','simplexml','phar','iconv','ctype','fileinfo','gd','bcmath','sockets','pcntl','posix'] as $e) if (!extension_loaded($e)) { echo \"missing $e\\n\"; exit(1); } $db = new PDO('sqlite::memory:'); $db->exec('create table t (x text)'); $db->prepare('insert into t values (?)')->execute(['pdo']); echo 'extensions ok, ', $db->query('select x from t')->fetchColumn(), ' ', mb_strtoupper('äö'), \"\\n\";\n"
+      },
+      "run": "php check.php",
+      "expect": "extensions ok, pdo ÄÖ"
+    },
+    {
+      "run": "composer --version 2>&1",
+      "expect": "Composer version 2.11.4"
+    },
+    {
+      "files": {
+        "greeter.json": "{\"name\": \"smoke/greeter\", \"version\": \"1.0.0\", \"license\": \"MIT\", \"autoload\": {\"psr-4\": {\"Smoke\\\\\": \"src/\"}}}\n",
+        "Greeter.php": "<?php\nnamespace Smoke;\n\nfinal class Greeter\n{\n    public static function hello(): string\n    {\n        return \"hello from composer\";\n    }\n}\n",
+        "app.json": "{\"name\": \"smoke/app\", \"license\": \"MIT\", \"require\": {\"smoke/greeter\": \"^1.0\"}, \"repositories\": [{\"type\": \"path\", \"url\": \"../pkg\", \"options\": {\"symlink\": false}}, {\"packagist.org\": false}]}\n",
+        "app.php": "<?php\nrequire __DIR__ . '/vendor/autoload.php';\necho Smoke\\Greeter::hello(), \"\\n\";\n"
+      },
+      "run": "mkdir -p pkg/src app && mv greeter.json pkg/composer.json && mv Greeter.php pkg/src/ && mv app.json app/composer.json && mv app.php app/ && cd app && composer install --no-interaction --no-progress 2>&1 && php app.php",
+      "expect": "hello from composer"
+    },
+    {
+      "run": "composer self-update 2>&1; echo \"exit $?\"",
+      "expect": "self-update is off"
+    }
+  ],
+  "notes": "PHP: upstream publishes sources only. StaticPHP's prebuilt binaries (dl.static-php.dev/v3/php-bin) are built on GitHub's own runners by the public workflow of github.com/static-php/hosted and published with their SHA-256 (version_85.json, .sha256) on StaticPHP's server - no signature or provenance; the pin is that SHA-256, equal to the one its build job printed (run 44999641498, its log readable when signed in to GitHub). The combination \"common\" is the one with pdo_sqlite; \"bulk\" has intl but no pdo_sqlite (and swoole, imagick, opentelemetry), the older mirror static-php-cli/ stops at 8.5.8. 8.5.13 of 2026-11-19 (built 2026-11-22): 8.5.14 and 8.6.1 (2026-12-17, security fixes) are younger than 14 days, and StaticPHP builds no 8.6 yet. FrankenPHP's static binaries (signed provenance, intl and pdo_sqlite) are a web server: its php-cli takes no -v/-d and PHP_BINARY is frankenphp, which breaks Composer scripts and PHPUnit's child processes. Composer: the SHA-256 of composer.phar.sha256sum, the signature checked when it was pinned (gpgv, the key of keys.openpgp.org)."
+}

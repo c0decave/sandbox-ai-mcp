@@ -1,0 +1,200 @@
+{
+  "name": "ruby",
+  "version": "4.0.10",
+  "title": "Ruby, RubyGems, Bundler",
+  "description": "Ruby 4.0.10 (the portable, relocatable build of github.com/jdx/ruby: OpenSSL, libyaml, zlib, libffi built in; YJIT available) with RubyGems and Bundler 4.0.20, irb, rake, rdbg, rbs, typeprof and Ruby's bundled gems (minitest, test-unit, ...). Gems install into $GEM_HOME (~/.local/share/gem/ruby/4.0.0), never into the toolchain; their programs into $GEM_HOME/bin. Gems with C code compile with the image's gcc and make (image variant gcc); many ship precompiled. No update check, no telemetry. ruby-help says how.",
+  "license": "(Ruby OR BSD-2-Clause) AND Apache-2.0 AND MIT AND Zlib AND LGPL-2.1-or-later AND BSD-3-Clause",
+  "homepage": "https://www.ruby-lang.org",
+  "arches": [
+    "x86_64",
+    "aarch64"
+  ],
+  "vars": {
+    "rubyarch": {
+      "x86_64": "x86_64",
+      "aarch64": "arm64"
+    }
+  },
+  "commands": {
+    "ruby": "bin/ruby",
+    "gem": "bin/gem",
+    "bundle": "bin/bundle",
+    "bundler": "bin/bundler",
+    "irb": "bin/irb",
+    "rake": "bin/rake",
+    "erb": "bin/erb",
+    "rdoc": "bin/rdoc",
+    "rdbg": "bin/rdbg",
+    "racc": "bin/racc",
+    "rbs": "bin/rbs",
+    "typeprof": "bin/typeprof",
+    "ruby-help": "bin/ruby-help"
+  },
+  "env": {
+    "BUNDLE_DISABLE_VERSION_CHECK": "true"
+  },
+  "caches": {
+    "GEM_HOME": ".local/share/gem/ruby/4.0.0"
+  },
+  "hosts": [
+    "rubygems.org",
+    "index.rubygems.org"
+  ],
+  "allow": [
+    "github"
+  ],
+  "needs": {
+    "glibc": "2.17",
+    "libraries": [
+      "libgcc_s.so.1"
+    ]
+  },
+  "requires": [],
+  "build": [
+    {
+      "fetch": "ruby.tar.gz",
+      "url": "https://github.com/jdx/ruby/releases/download/4.0.10-2/ruby-4.0.10.{rubyarch}_linux.tar.gz",
+      "sha256": {
+        "x86_64": "d3d209d2369105c59423c838e9c9942e65ebf491ba4a4f8da5dfaea6c2fce5c2",
+        "aarch64": "7fc0d41eeb2224105a9ec6d4376f6e3d0cf84889eb5e65916f3876ccb234e4f2"
+      },
+      "released": "2026-11-27"
+    },
+    {
+      "unpack": "ruby.tar.gz",
+      "to": ".",
+      "strip": 1
+    },
+    {
+      "remove": [
+        "share/ri",
+        "share/doc",
+        "share/man",
+        "lib/*.a",
+        "include/openssl",
+        "include/crypt.h",
+        "include/ffi.h",
+        "include/ffitarget.h",
+        "include/yaml.h",
+        "include/zconf.h",
+        "include/zlib.h",
+        "lib/pkgconfig/libcrypt.pc",
+        "lib/pkgconfig/libcrypto.pc",
+        "lib/pkgconfig/libffi.pc",
+        "lib/pkgconfig/libssl.pc",
+        "lib/pkgconfig/libxcrypt.pc",
+        "lib/pkgconfig/openssl.pc",
+        "lib/pkgconfig/yaml-0.1.pc",
+        "lib/pkgconfig/zlib.pc"
+      ]
+    },
+    {
+      "fetch": "ruby-COPYING",
+      "url": "https://raw.githubusercontent.com/ruby/ruby/a704b7cd95a42cc0cf5f307137bf3aac0285b915/COPYING",
+      "sha256": "4ebe48076b3ee165fbb9350aa8a9552f8043c8ed8a7edca2089133d33c1ea45f"
+    },
+    {
+      "copy": "ruby-COPYING",
+      "to": "licenses/ruby/COPYING",
+      "mode": "644"
+    },
+    {
+      "fetch": "ruby-BSDL",
+      "url": "https://raw.githubusercontent.com/ruby/ruby/a704b7cd95a42cc0cf5f307137bf3aac0285b915/BSDL",
+      "sha256": "36a9a6e7347214bbba599a412617204e65bff065dcbe5c46f5cb454c80de9eb0"
+    },
+    {
+      "copy": "ruby-BSDL",
+      "to": "licenses/ruby/BSDL",
+      "mode": "644"
+    },
+    {
+      "fetch": "ruby-LEGAL",
+      "url": "https://raw.githubusercontent.com/ruby/ruby/a704b7cd95a42cc0cf5f307137bf3aac0285b915/LEGAL",
+      "sha256": "a74812486cffbdc55141a5d9f165d782cbb202660d827622ec966237d4717b99"
+    },
+    {
+      "copy": "ruby-LEGAL",
+      "to": "licenses/ruby/LEGAL",
+      "mode": "644"
+    },
+    {
+      "fetch": "jdx-dependencies.yml",
+      "url": "https://raw.githubusercontent.com/jdx/ruby/94d618703610522c90a859ebbabc729c280dcce1/recipes/dependencies.yml",
+      "sha256": "95714ef0f9f588c3c3e8026f40169b21c8e14403b1a72e388a5511ecf6e268f1"
+    },
+    {
+      "copy": "jdx-dependencies.yml",
+      "to": "licenses/jdx-ruby-dependencies.yml",
+      "mode": "644"
+    },
+    {
+      "write": "etc/gemrc",
+      "text": "# sandbox-ai-mcp toolchain ruby: RubyGems' system-wide configuration (read before ~/.gemrc, which may override it).\n# No \"a new release of RubyGems is available\" check (it asks rubygems.org); no documentation built at install.\ngem: --no-document\nprevent_update_suggestion: true\n",
+      "mode": "644"
+    },
+    {
+      "write": "lib/ruby/4.0.0/rubygems/defaults/operating_system.rb",
+      "text": "# frozen_string_literal: true\n\n# sandbox-ai-mcp toolchain ruby: what a packager sets for RubyGems (rubygems.rb loads this file). This Ruby is a\n# read-only toolchain: `gem update --system` cannot replace its RubyGems, and the update suggestion stays off.\nGem.disable_system_update_message =\n  \"RubyGems is part of the read-only toolchain ruby (/opt/toolchains/ruby): a newer one comes with a newer \" \\\n  \"toolchain (sandbox-ai toolchain update ruby). Gems themselves install into $GEM_HOME.\"\n",
+      "mode": "644"
+    },
+    {
+      "write": "README.md",
+      "text": "# The toolchain ruby (sandbox-ai)\n\nRuby 4.0.10 with RubyGems 4.0.20 and Bundler 4.0.20, read-only at `/opt/toolchains/ruby`; its commands are on PATH:\n`ruby`, `gem`, `bundle` (`bundler`), `irb`, `rake`, `erb`, `rdoc`, `rdbg` (debugger), `racc`, `rbs`, `typeprof`.\n`ruby-help` prints this file. Everything is command-line: nothing needs a display.\n\n## Gems\n\nGems are installed into `$GEM_HOME` = `~/.local/share/gem/ruby/4.0.0` (writable, per sandbox), never into the toolchain.\nThe gems that come with Ruby (minitest, test-unit, rake, rbs, debug, bigdecimal, ...) are found as well.\n\n```sh\ngem install rails                    # programs of gems land in $GEM_HOME/bin:\nexport PATH=\"$GEM_HOME/bin:$PATH\"     # (once per shell) then: rails new app\nbundle install                       # a project's Gemfile, into $GEM_HOME\nbundle config set --local path vendor/bundle   # or: the project's gems inside the project\nbundle exec rake test                # run a project's tests (or: bundle exec rspec)\n```\n\nThe registry hosts `rubygems.org` and `index.rubygems.org` are opened with the toolchain, and GitHub (`--allow-github`)\nfor a Gemfile's `git:`/`github:` sources - except in the modes high and paranoid and with `--offline`. Offline,\n`gem install --local FILE.gem` and `bundle install --local` use what is installed already.\n\n## Gems with C code (native extensions)\n\n`gem install`/`bundle install` compile a gem's C code with the sandbox's own C compiler and `make` (rbconfig:\n`CC=cc`): an image with `gcc`, `make` and `libc6-dev` - sandbox-ai's image variant `gcc`\n(`sandbox-ai images recipe gcc --from AGENT`, then start with `--image-variant gcc`). The agent images alone have\nno compiler, and the toolchains `cc`/`zig` bring no `make`; there the install stops with\n\"You have to install development tools first\" / \"make: not found\". Many common gems ship precompiled for\nx86_64-linux and aarch64-linux and need no compiler: nokogiri, ffi, sqlite3, google-protobuf, grpc.\nA gem that compiles against OpenSSL, libyaml or libffi (a newer `openssl` or `psych`, `fiddle`) also needs the\nimage's `libssl-dev`, `libyaml-dev`, `libffi-dev`: this Ruby carries those libraries built in, not their headers.\n\n## No update checks\n\nRubyGems' \"a new release is available\" check is off (`etc/gemrc`), `gem update --system` is refused (RubyGems is\npart of the read-only toolchain: a newer one comes with a newer toolchain), Bundler's version check is off\n(`BUNDLE_DISABLE_VERSION_CHECK`). Nothing in Ruby, RubyGems or Bundler reports telemetry.\n\nYJIT is built in and off by default: `ruby --yjit app.rb` (or `RUBY_YJIT_ENABLE=1`).\n",
+      "mode": "644"
+    },
+    {
+      "write": "bin/ruby-help",
+      "text": "#!/bin/sh\n# sandbox-ai-mcp toolchain ruby: how to use it\nexec cat {prefix}/README.md\n",
+      "mode": "755"
+    },
+    {
+      "write": "NOTICE.txt",
+      "text": "The toolchain ruby: Ruby 4.0.10 as sandbox-ai-mcp builds it.\n\nRuby 4.0.10                    Ruby OR BSD-2-Clause    licenses/ruby/ (COPYING, BSDL, LEGAL: the third-party code in Ruby)\n  the portable build 4.0.10-2 of github.com/jdx/ruby (a fork of Homebrew's portable Ruby: manylinux2014,\n  relocatable), built by its release workflow with SLSA provenance (ruby-4.0.10.intoto.jsonl). Statically linked\n  into it (that repository's recipes/dependencies.yml at 94d618703610522c90a859ebbabc729c280dcce1):\n  OpenSSL 3.5.5 (Apache-2.0), libyaml 0.2.5 (MIT), zlib 1.3.1 (Zlib), libffi 3.5.1 (MIT),\n  libxcrypt 4.4.38 (LGPL-2.1-or-later), ncurses 6.3 (MIT-like), libedit 20221009-3.1 (BSD-3-Clause)\nThe default and bundled gems of Ruby 4.0.10 (lib/ruby/gems/4.0.0/gems/*: each with its licence) and bootsnap and\nmsgpack, which the portable build installs too.\n\nLeft out of the upstream archive: share/ri, share/doc, share/man, the static libraries (lib/*.a), their headers\nand pkg-config files. Added: etc/gemrc (no update suggestion, no documentation), RubyGems'\nrubygems/defaults/operating_system.rb (gem update --system refused), README.md and bin/ruby-help.\n\nSources: https://github.com/ruby/ruby/tree/a704b7cd95a42cc0cf5f307137bf3aac0285b915, https://github.com/jdx/ruby/tree/94d618703610522c90a859ebbabc729c280dcce1\n",
+      "mode": "644"
+    }
+  ],
+  "smoke": [
+    {
+      "run": "ruby -e 'require \"openssl\"; require \"psych\"; require \"zlib\"; require \"fiddle\"; puts \"hello from ruby #{RUBY_VERSION} #{OpenSSL::OPENSSL_LIBRARY_VERSION}\"'",
+      "expect": "hello from ruby 4.0.10 OpenSSL"
+    },
+    {
+      "run": "gem --version && bundle --version && gem env gemdir",
+      "expect": "/root/.local/share/gem/ruby/4.0.0"
+    },
+    {
+      "run": "ruby --yjit -e 'puts \"yjit #{RubyVM::YJIT.enabled?}\"'",
+      "expect": "yjit true"
+    },
+    {
+      "files": {
+        "hello_ext.gemspec": "Gem::Specification.new do |s|\n  s.name = \"hello_ext\"\n  s.version = \"0.1.0\"\n  s.summary = \"a native extension, built at install\"\n  s.authors = [\"smoke\"]\n  s.license = \"MIT\"\n  s.files = [\"ext/hello_ext/extconf.rb\", \"ext/hello_ext/hello_ext.c\"]\n  s.extensions = [\"ext/hello_ext/extconf.rb\"]\nend\n",
+        "extconf.rb": "require \"mkmf\"\ncreate_makefile(\"hello_ext\")\n",
+        "hello_ext.c": "#include <ruby.h>\n\nstatic VALUE hi(VALUE self) { return rb_str_new_cstr(\"hello from c in ruby\"); }\n\nvoid Init_hello_ext(void) {\n    VALUE m = rb_define_module(\"HelloExt\");\n    rb_define_module_function(m, \"hi\", hi, 0);\n}\n"
+      },
+      "run": "mkdir -p ext/hello_ext && mv extconf.rb hello_ext.c ext/hello_ext/ && gem build hello_ext.gemspec >/dev/null && gem install --local ./hello_ext-0.1.0.gem && ruby -rhello_ext -e 'puts HelloExt.hi'",
+      "expect": "hello from c in ruby"
+    },
+    {
+      "files": {
+        "Gemfile": "source \"https://rubygems.org\"\ngem \"rake\"\ngem \"minitest\"\n",
+        "Rakefile": "require \"rake/testtask\"\nRake::TestTask.new(:test) { |t| t.libs << \"lib\"; t.test_files = FileList[\"test/*_test.rb\"] }\ntask default: :test\n",
+        "calc.rb": "class Calc\n  def add(a, b) = a + b\nend\n",
+        "calc_test.rb": "require \"minitest/autorun\"\nrequire \"calc\"\n\nclass CalcTest < Minitest::Test\n  def test_add = assert_equal(5, Calc.new.add(2, 3))\n  def test_zero = assert_equal(2, Calc.new.add(2, 0))\nend\n"
+      },
+      "run": "mkdir -p proj/lib proj/test && mv Gemfile Rakefile proj/ && mv calc.rb proj/lib/ && mv calc_test.rb proj/test/ && cd proj && bundle install --local && bundle exec rake test",
+      "expect": "2 runs, 2 assertions, 0 failures, 0 errors"
+    },
+    {
+      "run": "gem update --system 2>&1; echo \"exit $?\"",
+      "expect": "read-only toolchain ruby"
+    }
+  ],
+  "smoke_apt": [
+    "gcc",
+    "libc6-dev",
+    "make"
+  ],
+  "notes": "jdx/ruby's immutable revision release 4.0.10-2 (the floating 4.0.10 can be rebuilt), pinned by GitHub's SHA-256 of each asset; its SLSA provenance (ruby-4.0.10.intoto.jsonl, slsa-github-generator v2.1.0, source github.com/jdx/ruby at 94d618703610522c90a859ebbabc729c280dcce1) was verified with slsa-verifier and names exactly these hashes. Ruby 4.0.10 is Ruby's release of 2026-11-18 (7 vulnerabilities of Regexp and String fixed); Ruby 4.1.0 (2026-12-25) is younger than 14 days. The YJIT build: YJIT stays off unless asked for. Native extensions: the image's gcc and make (smoke_apt: gcc, libc6-dev, make), as the toolchain qt uses the image's GCC."
+}

@@ -22,9 +22,10 @@ them, tests them and publishes `toolchains.json`, signed with the key that signs
 | `art-blender` | Blender 5.3.1 (Cycles, EEVEE, Workbench, bpy) | - | download.blender.org (its `.sha256`); x86_64 only | glibc 2.28 and 11 libraries (X11, its Xext, Xfixes, Xi, Xrender, xkbcommon, SM, ICE, GL, libstdc++, libgcc_s); EGL and Mesa for EEVEE |
 | `music` | scores (LilyPond 2.26.0, Verovio 6.4.1, music21 10.5.2) to PDF/PNG, MIDI (mido, pretty_midi), MIDI to WAV/FLAC/MP3/Ogg with the GeneralUser GS SoundFont (spessasynth_core), effects (pedalboard 0.9.26, pydub), FFmpeg 9.1, analysis (librosa 1.0.1, numpy, scipy) | - | gitlab.com/lilypond (package API SHA-256), BtbN/FFmpeg-Builds (`checksums.sha256`), PyPI, npm (`dist.integrity`), mrbumpy409/GeneralUser-GS (pinned commit); requires `python` (3.14) and `node`; LilyPond x86_64 only | glibc 2.28, libstdc++, libgcc_s, libz, libatomic |
 | `blood` | Blood 0.0.25 (Anomaly; pre-alpha): `blood` (check, test, build, run, lint, pkg, lsp, guide) with its standard library, `blood-skill` (Blood's agent skill: SKILL.md, references, examples) | - | github.com/anomalyco/blood releases (`SHA256SUMS.txt`, unsigned; equal to GitHub's release attestation); requires `zig` (Blood's Clang and wasm-ld are zig's); **exempt from the 14-day rule** (the user, 2026-12-28) | glibc 2.27 |
+| `ruby` | Ruby 4.0.10 with RubyGems and Bundler 4.0.20, irb, rake, rdbg, rbs, typeprof, Ruby's bundled gems; `ruby-help` | - | jdx/ruby's portable build (GitHub, SLSA provenance) | glibc 2.17, libgcc_s; gems with C code: the image's gcc and make |
+| `php` | PHP 8.5.13 (CLI, static) with mbstring, curl, openssl, pdo_sqlite, zip, xml, json ... (no intl), Composer 2.11.4; `php-help` | - | StaticPHP's prebuilt binary (dl.static-php.dev, its SHA-256), getcomposer.org (`composer.phar.sha256sum`, OpenPGP signature) | nothing but the kernel |
 
-Not here yet, and why: Ruby and PHP (upstream publishes sources only; the prebuilt, relocatable builds are third
-parties' - jdx/ruby, swoole-cli, FrankenPHP - or would be built here with `cc`), Erlang/OTP and Elixir (the builds
+Not here yet, and why: Erlang/OTP and Elixir (the builds
 of builds.hex.pm need OpenSSL 3, libtinfo and glibc 2.34 and an install step that runs their code), Haskell (GHC's
 binary distributions are per distribution, call gcc and binutils and link gmp, numa, tinfo and ffi of the system)
 and Swift (one distribution's build, about 3 GiB, needs that distribution's gcc and libc development files). Each
@@ -182,6 +183,53 @@ run). It writes nothing to the repository: no `--write`, no branch, commit or pu
 python3 scripts/toolchain_watch.py                                   # the table
 python3 scripts/toolchain_watch.py --issue c0decave/sandbox-ai-mcp --dry-run   # the issue it would write
 ```
+
+## Ruby and PHP
+
+Upstream publishes sources only, for both; these toolchains take the prebuilt, relocatable build whose origin can be
+checked best, and say what that check is.
+
+- **`ruby`** (`toolchains/ruby/toolchain.json`): Ruby 4.0.10 (Ruby's release of 2026-11-18, seven Regexp/String
+  vulnerabilities fixed; 4.1.0 of 2026-12-25 is younger than 14 days) as github.com/jdx/ruby builds it - a fork of
+  Homebrew's portable Ruby, manylinux2014 (glibc 2.17), OpenSSL 3.5.5, libyaml, zlib and libffi built in,
+  relocatable (`rbconfig` finds its folder from its own place). The immutable revision release `4.0.10-2` (2026-11-27)
+  is pinned by GitHub's SHA-256 of each asset; its SLSA provenance (`ruby-4.0.10.intoto.jsonl`, the
+  slsa-github-generator v2.1.0, source github.com/jdx/ruby at `94d6187`) passes `slsa-verifier verify-artifact
+  --source-uri github.com/jdx/ruby` and names exactly these hashes. The same publisher as the Ruby of the toolchain
+  security. The YJIT build (YJIT stays off unless `--yjit`). Left out: `ri` data, docs, man pages, the static
+  libraries with their headers and `.pc` files (about 270 MB). Gems go to `GEM_HOME` (a `cache`:
+  `~/.local/share/gem/ruby/4.0.0`), never into the tree; RubyGems' update suggestion is off (`etc/gemrc`, RubyGems'
+  own system-wide file), `gem update --system` is refused (`rubygems/defaults/operating_system.rb`, what packagers
+  set), Bundler's version check is off (`BUNDLE_DISABLE_VERSION_CHECK`). Hosts: `rubygems.org`,
+  `index.rubygems.org`; `allow: github` (Gemfile git sources). **Native extensions** compile with the image's GCC and
+  `make` (rbconfig `CC=cc`): the image variant `gcc` - as `qt` uses the image's GCC -, so the smoke test gets `gcc`,
+  `libc6-dev` and `make` (`smoke_apt`) and builds and loads a C extension; the toolchains `cc`/`zig` bring no `make`.
+  Many common gems ship precompiled for both architectures (nokogiri, ffi, sqlite3, google-protobuf).
+- **`php`** (`toolchains/php/toolchain.json`): PHP 8.5.13 (2026-11-19) as one static binary of StaticPHP
+  (static-php-cli), its combination "common" (musl, zig 0.17.1), from `dl.static-php.dev/v3/php-bin/common/`. Origin:
+  StaticPHP's public workflow (github.com/static-php/hosted, "[v3] Build Self-Hosted PHP Binary (Unix)") builds it on
+  GitHub's own runners (run 44999641498 of 2026-11-22: jobs "common 8.5.13 linux-x86_64/linux-aarch64") and uploads
+  it to StaticPHP's server with its SHA-256 (`version_85.json`, `.sha256` beside each file); there is no signature and
+  no provenance, so the pin is that SHA-256, which the build job's log prints (readable when signed in to GitHub).
+  The files are immutable by StaticPHP's rule (a rebuild is a new name, `-N`). Why "common": it is the one with
+  `pdo_sqlite`; "bulk" has `intl` but no `pdo_sqlite` (and swoole, imagick, opentelemetry, UPX), the older mirror
+  `static-php-cli/` stops at 8.5.8 without checksums. So **intl is not in it** (Symfony's polyfills cover
+  `Normalizer`, graphemes and IDN; tested with symfony/string), nor sodium, readline or a coverage driver, and no
+  extension loads at run time. 8.5.14 and 8.6.1 (2026-12-17, security fixes) are younger than 14 days; StaticPHP
+  builds no 8.6 yet. FrankenPHP's static binaries have both extensions and signed provenance but are a web server:
+  `frankenphp php-cli` takes no `-v`/`-d` and its `PHP_BINARY` is `frankenphp`, which breaks Composer's scripts and
+  PHPUnit's child processes. **Composer** 2.11.4 (2026-12-09): `composer.phar` of getcomposer.org (equal to the
+  GitHub release asset), pinned by the SHA-256 of its `composer.phar.sha256sum`; its OpenPGP signature
+  (`composer.phar.asc`, the Packagist Conductors' key `161D FBE3 4288 9F01 DDAC 4E61 CBB3 D576 F2A0 946F`) was checked
+  with `gpgv` when it was pinned. `bin/composer` refuses `self-update` (the tree is read-only; it would ask
+  getcomposer.org). Hosts: `repo.packagist.org`, `packagist.org` (`composer audit`); `allow: github` (package
+  archives). Licences: `licenses/php`, `licenses/composer` and StaticPHP's dump of the licences of every library
+  linked in (`licenses/static-php/`, pinned by SHA-256: StaticPHP rewrites that folder with each publish, so a changed
+  text stops the build until it is pinned again).
+- **Tested** on aarch64 (the user's Mac, Podman): both smoke tests through sandbox-ai's own store and mounts, then a
+  sandbox (`--toolchain ruby --toolchain php`, image variant `gcc`): `gem install bcrypt` compiled with GCC, a
+  Bundler project (bcrypt, nokogiri, minitest) `bundle exec rake test`, a Composer project (symfony/string, PDO
+  SQLite) with PHPUnit 12 `vendor/bin/phpunit`. Both are for x86_64 and aarch64.
 
 ## Versions
 
