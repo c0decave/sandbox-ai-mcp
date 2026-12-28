@@ -164,6 +164,13 @@ library's store (`std-store/`) and the agent skill (`share/skill/`); the toolcha
   requires): the script turns Blood's LLVM spellings into zig cc's (`--target=ARCH-unknown-linux-gnu`, wasm32,
   wasm32-wasip1, `-march=x86-64-v3`, `-march=armv8.2-a+dotprod+lse`, the `--` before the input) and drops the linker
   flags zig's LLD refuses (`--push-state`, `--pop-state`, `-z [no]pack-relative-relocs`).
+  An `ld.lld` of the system changes what Blood asks for - under Bubblewrap the sandbox's `/usr` is the machine's,
+  and Ubuntu's runners have one (CI run 52289818421, blood red under Bubblewrap, green under Podman): Blood then adds
+  `-fuse-ld=lld`, `--no-dependent-libraries`, `--icf=safe` and, for `--lto thin`, `--thinlto-*`/`-mllvm` (as `-Wl,`
+  or `-Xlinker`); the script drops them, zig links with its own LLD. And Blood would link x86_64 programs with that
+  `ld.lld` itself, by the linker line of a `clang -###` dry run - zig cc's is a musl one (`/lib/ld-musl-x86_64.so.1`),
+  so those programs could not be started (ENOENT): `BLOOD_DIRECT_LD=0` keeps every link on the script. The smoke
+  test puts such an `ld.lld` on `PATH` (one that fails when it is run) and builds and tests with it.
 - `bin/blood-skill`: prints Blood's own skill for agents (`SKILL.md`: what to write beside what not to), `traps`,
   `language`, `errors`, `examples`; `BLOOD_SKILL` names the file. The description tells agents to read it first.
 

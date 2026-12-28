@@ -771,6 +771,49 @@ class LocalRecipes(unittest.TestCase):
         self.assertFalse((self.repo.root / "toolchains.json.sig").exists())
 
 
+class BloodShim(unittest.TestCase):
+    """toolchains/blood libexec/clang: Blood's Clang command lines as zig cc takes them. CI run 52289818421: under
+    Bubblewrap an ld.lld of the system (Ubuntu's) made Blood add lld-only options zig refuses (aarch64), and link
+    x86_64 programs with that ld.lld by zig cc's dry run - a musl interpreter, ENOENT (BLOOD_DIRECT_LD=0)."""
+
+    def argv(self, *args):
+        recipe = tc.load("blood")
+        text = next(s["text"] for s in recipe["build"] if s.get("write") == "libexec/clang")
+        self.assertIn('exec /opt/toolchains/zig/zig cc "$@"', text)
+        script = text.replace('exec /opt/toolchains/zig/zig cc "$@"', 'for a in "$@"; do printf "%s\\n" "$a"; done')
+        result = subprocess.run(["sh", "-c", script, "clang", *args], capture_output=True, text=True, check=True)
+        return result.stdout.splitlines()
+
+    def test_what_a_system_ld_lld_makes_blood_add_goes(self):
+        self.assertEqual(self.argv(
+            "@objs.rsp", "-o", "out", "-fuse-ld=lld", "--ld-path=/usr/bin/ld.lld", "-Wl,--no-dependent-libraries",
+            "-Wl,--gc-sections", "-Wl,--push-state", "-Wl,--as-needed", "-lm", "-Wl,--pop-state", "-Wl,--icf=safe",
+            "-Wl,-z,pack-relative-relocs", "-O3", "-Xlinker", "--thinlto-cache-dir=/c", "-Xlinker",
+            "--thinlto-jobs=10", "-Xlinker", "-mllvm", "-Xlinker", "-mcpu=x86-64-v3", "-Wl,-mllvm,-mcpu=x86-64-v3",
+            "-Xlinker", "--exclude-libs", "-Xlinker", "ALL", "-Xlinker", "--gc-sections", "-Wl,-s"),
+            ["@objs.rsp", "-o", "out", "-Wl,--gc-sections", "-Wl,--as-needed", "-lm", "-O3", "-Xlinker",
+             "--gc-sections", "-Wl,-s"])
+
+    def test_blood_s_target_and_cpu_spellings_become_zig_s(self):
+        machine = os.uname().machine
+        other = "aarch64" if machine == "x86_64" else "x86_64"
+        self.assertEqual(self.argv(f"--target={machine}-unknown-linux-gnu", "-c", "a.ll", "--", "b.ll"),
+                         ["-c", "a.ll", "b.ll"])  # (the sandbox's own: native, its glibc)
+        self.assertEqual(self.argv(f"--target={other}-unknown-linux-gnu"), ["-target", f"{other}-linux-gnu"])
+        self.assertEqual(self.argv("--target=wasm32-wasip1", "--target=wasm32-unknown-unknown"),
+                         ["-target", "wasm32-wasi", "-target", "wasm32-freestanding"])
+        self.assertEqual(self.argv("-march=x86-64-v3", "-march=armv8.2-a+dotprod+lse"),
+                         ["-mcpu=x86_64_v3", "-mcpu=generic+v8_2a+dotprod+lse"])
+
+    def test_blood_never_links_with_a_system_linker_itself_and_the_smoke_test_proves_it(self):
+        recipe = tc.load("blood")
+        self.assertEqual(recipe["env"]["BLOOD_DIRECT_LD"], "0")
+        step = next(s for s in recipe["smoke"] if "ld.lld" in s.get("files", {}))
+        self.assertIn("exit 1", step["files"]["ld.lld"])
+        self.assertIn('PATH="$PWD/..:$PATH" blood build', step["run"])
+        self.assertIn("blood test", step["run"])
+
+
 class Watch(unittest.TestCase):
     """scripts/toolchain_watch.py: a newer upstream release is reported once it is old enough (14 days; a name of
     AGE_EXEMPT - blood, the user 2026-12-28 - the day it appears), and --write pins it from the release's checksum

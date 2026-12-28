@@ -25,10 +25,11 @@
   },
   "env": {
     "BLOOD_CC": "{prefix}/libexec/clang",
-    "BLOOD_WASM_LD": "{prefix}/libexec/wasm-ld",
+    "BLOOD_DIRECT_LD": "0",
+    "BLOOD_SKILL": "{prefix}/share/skill/SKILL.md",
     "BLOOD_TOOLCHAIN": "local",
     "BLOOD_TOOLCHAIN_AUTO": "0",
-    "BLOOD_SKILL": "{prefix}/share/skill/SKILL.md"
+    "BLOOD_WASM_LD": "{prefix}/libexec/wasm-ld"
   },
   "caches": {},
   "hosts": [],
@@ -68,7 +69,7 @@
     {
       "write": "libexec/clang",
       "mode": "755",
-      "text": "#!/bin/sh\n# sandbox-ai-mcp toolchain blood: Blood's C compiler and linker driver (BLOOD_CC) is zig cc of the toolchain zig.\n# Blood calls Clang with LLVM's spellings; zig cc reads some of them otherwise:\n#   --target=ARCH-unknown-linux-gnu  -> native (ARCH of this machine: the sandbox's glibc), else -target ARCH-linux-gnu\n#   --target=wasm32-unknown-unknown  -> -target wasm32-freestanding; wasm32-wasip1 -> -target wasm32-wasi\n#   -march=x86-64-v3                 -> -mcpu=x86_64_v3 (zig's CPU names)\n#   -march=armv8.2-a+dotprod+lse     -> -mcpu=generic+v8_2a+dotprod+lse\n#   \"--\" before the input file goes; -Wl,--push-state, -Wl,--pop-state and -Wl,-z,[no]pack-relative-relocs go\n#   (zig's linker refuses them; without the last the program has plain relative relocations, a little larger).\nhere=$(uname -m)\nn=$#\nwhile [ \"$n\" -gt 0 ]; do\n  a=$1\n  shift\n  n=$((n - 1))\n  case $a in\n    --) ;;\n    -Wl,--push-state|-Wl,--pop-state|-Wl,-z,pack-relative-relocs|-Wl,-z,nopack-relative-relocs) ;;\n    --target=wasm32-unknown-unknown) set -- \"$@\" -target wasm32-freestanding ;;\n    --target=wasm32-wasip1|--target=wasm32-wasi) set -- \"$@\" -target wasm32-wasi ;;\n    --target=*-unknown-linux-gnu|--target=*-linux-gnu)\n      t=${a#--target=}\n      t=${t%%-*}\n      [ \"$t\" = \"$here\" ] || set -- \"$@\" -target \"$t-linux-gnu\" ;;\n    -march=armv*|-mcpu=armv*)\n      v=${a#*=armv}\n      base=${v%%+*}\n      rest=${v#\"$base\"}\n      base=$(printf %s \"$base\" | sed 's/-a$/a/; s/\\./_/g')\n      set -- \"$@\" \"-mcpu=generic+v$base$(printf %s \"$rest\" | tr .- __)\" ;;\n    -march=*|-mcpu=*) set -- \"$@\" \"-mcpu=$(printf %s \"${a#*=}\" | tr .- __)\" ;;\n    *) set -- \"$@\" \"$a\" ;;\n  esac\ndone\nexec /opt/toolchains/zig/zig cc \"$@\"\n"
+      "text": "#!/bin/sh\n# sandbox-ai-mcp toolchain blood: Blood's C compiler and linker driver (BLOOD_CC) is zig cc of the toolchain zig.\n# Blood calls Clang with LLVM's spellings; zig cc reads some of them otherwise:\n#   --target=ARCH-unknown-linux-gnu  -> native (ARCH of this machine: the sandbox's glibc), else -target ARCH-linux-gnu\n#   --target=wasm32-unknown-unknown  -> -target wasm32-freestanding; wasm32-wasip1 -> -target wasm32-wasi\n#   -march=x86-64-v3                 -> -mcpu=x86_64_v3 (zig's CPU names)\n#   -march=armv8.2-a+dotprod+lse     -> -mcpu=generic+v8_2a+dotprod+lse\n#   \"--\" before the input file goes; -Wl,--push-state, -Wl,--pop-state and -Wl,-z,[no]pack-relative-relocs go\n#   (zig's linker refuses them; without the last the program has plain relative relocations, a little larger).\n#   What Blood adds for an ld.lld it finds on the system (Ubuntu's under Bubblewrap - CI run 52289818421, aarch64:\n#   \"unsupported linker arg\") goes too: zig links with its own LLD and refuses these -Wl options. -fuse-ld=*,\n#   --ld-path=*, --no-dependent-libraries (zig's LLD reads the .deplibs sections, as every link here does),\n#   --icf=* (identical code folding: a smaller program), --thinlto-*, --lto-* and -mllvm (LTO's cache, jobs, level\n#   and CPU: zig's LTO takes them from the compile), --exclude-libs (a shared library then also exports\n#   the symbols of static libraries) and --emit-relocs (BLOOD_EMIT_RELOCS, for profilers). Others zig refuses,\n#   such as --defsym, stay: their link fails and says so. Each as -Wl,OPTION or as -Xlinker OPTION (--lto thin).\nhere=$(uname -m)\nxl=\nn=$#\nwhile [ \"$n\" -gt 0 ]; do\n  a=$1\n  shift\n  n=$((n - 1))\n  if [ -n \"$xl\" ]; then\n    case $xl:$a in\n      drop:-Xlinker) xl=value ;;  # (-Xlinker -mllvm -Xlinker -mcpu=...: the option's value goes with it)\n      drop:*|value:*) xl= ;;\n      keep:-mllvm|keep:--exclude-libs) xl=drop ;;\n      keep:--no-dependent-libraries|keep:--icf=*|keep:--thinlto-*|keep:--lto-*|keep:--exclude-libs=*|keep:--emit-relocs) xl= ;;\n      *) xl=; set -- \"$@\" -Xlinker \"$a\" ;;\n    esac\n    continue\n  fi\n  case $a in\n    -Xlinker) xl=keep ;;\n    --) ;;\n    -Wl,--push-state|-Wl,--pop-state|-Wl,-z,pack-relative-relocs|-Wl,-z,nopack-relative-relocs) ;;\n    -fuse-ld=*|--ld-path=*|-Wl,--no-dependent-libraries|-Wl,--icf=*|-Wl,--thinlto-*|-Wl,--lto-*) ;;\n    -Wl,-mllvm,*|-Wl,--exclude-libs,*|-Wl,--exclude-libs=*|-Wl,--emit-relocs) ;;\n    --target=wasm32-unknown-unknown) set -- \"$@\" -target wasm32-freestanding ;;\n    --target=wasm32-wasip1|--target=wasm32-wasi) set -- \"$@\" -target wasm32-wasi ;;\n    --target=*-unknown-linux-gnu|--target=*-linux-gnu)\n      t=${a#--target=}\n      t=${t%%-*}\n      [ \"$t\" = \"$here\" ] || set -- \"$@\" -target \"$t-linux-gnu\" ;;\n    -march=armv*|-mcpu=armv*)\n      v=${a#*=armv}\n      base=${v%%+*}\n      rest=${v#\"$base\"}\n      base=$(printf %s \"$base\" | sed 's/-a$/a/; s/\\./_/g')\n      set -- \"$@\" \"-mcpu=generic+v$base$(printf %s \"$rest\" | tr .- __)\" ;;\n    -march=*|-mcpu=*) set -- \"$@\" \"-mcpu=$(printf %s \"${a#*=}\" | tr .- __)\" ;;\n    *) set -- \"$@\" \"$a\" ;;\n  esac\ndone\nexec /opt/toolchains/zig/zig cc \"$@\"\n"
     },
     {
       "write": "libexec/wasm-ld",
@@ -94,6 +95,13 @@
       "expect": "sum 5"
     },
     {
+      "files": {
+        "ld.lld": "#!/bin/sh\n# an ld.lld of the system (Ubuntu's, under Bubblewrap): found by Blood, never to link with\ncase $1 in --version|-v|-V) echo 'LLD 22.1.8 (compatible with GNU linkers)'; exit 0 ;; esac\necho \"the system's ld.lld was run: $*\" >&2\nexit 1\n"
+      },
+      "run": "chmod 755 ld.lld && cd sum && PATH=\"$PWD/..:$PATH\" blood build -o sum-lld && ./sum-lld && PATH=\"$PWD/..:$PATH\" blood test",
+      "expect": "sum 5"
+    },
+    {
       "run": "cd sum && blood build --target wasm32-wasi -o sum.wasm && od -An -c -N4 sum.wasm",
       "expect": "a   s   m"
     },
@@ -102,5 +110,5 @@
       "expect": "exit 2"
     }
   ],
-  "notes": "Upstream: github.com/anomalyco/blood (Anomaly, the makers of OpenCode; repository id 1493371032, MIT). The hashes are the release's SHA256SUMS.txt, which is not signed; for 0.0.25 (tag v0.0.25 = commit 427981f4d5a53da52eaa1f70b75170bd23c2de46) they were checked on 2026-12-28 against GitHub's asset digests and GitHub's release attestation (in-toto release v0.2, its DSSE signature verified with GitHub's Attester certificate). Exempt from the 14-day rule by the user (2026-12-28: AGE_EXEMPT in scripts/toolchain.py); scripts/toolchain_watch.py reports a newer release the day it appears and --write blood pins it. Blood calls Clang 16+ and wasm-ld; here both are zig's (LLVM 22) through libexec/clang, which turns Blood's LLVM spellings into zig cc's and drops the linker flags zig's LLD refuses (docs/TOOLCHAINS.md, Blood). Not in it: the macOS and Windows builds and Blood's sources; the ui package needs Vulkan, wgpu-native and Wayland/X11 development files, which no sandbox image has."
+  "notes": "Upstream: github.com/anomalyco/blood (Anomaly, the makers of OpenCode; repository id 1493371032, MIT). The hashes are the release's SHA256SUMS.txt, which is not signed; for 0.0.25 (tag v0.0.25 = commit 427981f4d5a53da52eaa1f70b75170bd23c2de46) they were checked on 2026-12-28 against GitHub's asset digests and GitHub's release attestation (in-toto release v0.2, its DSSE signature verified with GitHub's Attester certificate). Exempt from the 14-day rule by the user (2026-12-28: AGE_EXEMPT in scripts/toolchain.py); scripts/toolchain_watch.py reports a newer release the day it appears and --write blood pins it. Blood calls Clang 16+ and wasm-ld; here both are zig's (LLVM 22) through libexec/clang, which turns Blood's LLVM spellings into zig cc's and drops the linker flags zig's LLD refuses (docs/TOOLCHAINS.md, Blood). BLOOD_DIRECT_LD=0: Blood never links with an ld.lld of the system by itself - it would take the linker line of zig cc's dry run (-###), which is a musl one (/lib/ld-musl-x86_64.so.1: the programs of CI run 52289818421 under Bubblewrap on x86_64 could not be started, ENOENT). Not in it: the macOS and Windows builds and Blood's sources; the ui package needs Vulkan, wgpu-native and Wayland/X11 development files, which no sandbox image has."
 }
