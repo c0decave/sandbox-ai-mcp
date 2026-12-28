@@ -18,6 +18,8 @@ them, tests them and publishes `toolchains.json`, signed with the key that signs
 | `android-sdk` | the Android SDK, API 37: platform and build-tools 37.0.0, platform-tools 37.0.1, command-line tools 23.0, NDK r30, CMake 4.1.2 and 3.22.1 | `android-sdk@36`: 36.0.0, `android-sdk@35`: 35.0.0 (one API level each) | dl.google.com, **on the user's machine** (a local recipe, below); requires `jdk`; x86_64 only | glibc 2.28, libgcc_s, libz |
 | `pyside6` | Qt for Python: PySide6 6.12.0 with Qt 6.12.0 itself (every module, Designer, Linguist, Assistant, `pyside6-uic` ...) | `pyside6@6.11`: 6.11.3 (Qt's LTS line) | The Qt Company's wheels on PyPI (its JSON API's SHA-256); requires `python`; x86_64 only | glibc 2.34 and 16 libraries (below) |
 | `qt` | Qt for C++: the Qt SDK (headers, libraries, CMake packages, mkspecs, moc, uic, rcc, qmake ...) | `qt@6.11` | download.qt.io's online repository (`ARCHIVE.sha256`); requires `pyside6`; x86_64 only | as `pyside6`; GCC from the image or the host |
+| `art` | ImageMagick 7.1.2-38, FFmpeg 9.1, VTracer 1.0.0, potracer, CairoSVG 2.9.1; numpy 2.5.5, Pillow 13.0.0, OpenCV 5.1 (headless) for Python 3.14 | - | GitHub releases (ImageMagick, FFmpeg-Builds, VTracer), PyPI (JSON API's SHA-256); requires `python` | glibc 2.29, libgcc_s, libstdc++, libz; at run time libcairo (cairosvg) |
+| `art-blender` | Blender 5.3.1 (Cycles, EEVEE, Workbench, bpy) | - | download.blender.org (its `.sha256`); x86_64 only | glibc 2.28 and 11 libraries (X11, its Xext, Xfixes, Xi, Xrender, xkbcommon, SM, ICE, GL, libstdc++, libgcc_s); EGL and Mesa for EEVEE |
 
 Not here yet, and why: Ruby and PHP (upstream publishes sources only; the prebuilt, relocatable builds are third
 parties' - jdx/ruby, swoole-cli, FrankenPHP - or would be built here with `cc`), Erlang/OTP and Elixir (the builds
@@ -76,6 +78,48 @@ python3 scripts/toolchain.py check                                # the 14-day r
   platforms, Multimedia (libpulse), WebEngine (Chromium's libraries), the GTK theme, CUPS, SQL drivers other than
   SQLite. **aarch64 is not offered**: Qt's builds for it need glibc 2.38, sandbox-ai's images have 2.36, and an
   entry needs its Podman smoke test.
+
+## Graphics (art, art-blender)
+
+Two toolchains for graphics work by an agent, every tool headless: `art` (x86_64 and aarch64; its version is the
+bundle's, `2026.12.1`) and `art-blender` (Blender alone, 1.3 GB unpacked, x86_64 only). Each tree has a `README.md`
+the agent reads with `art-help` / `art-blender-help`: the commands and examples (convert and resize, SVG to PNG and PDF,
+bitmap to SVG, a video from frames, a bpy scene rendered to PNG). No tool updates itself or reports anything; nothing
+is fetched at run time; `hosts` and `allow` are empty.
+
+| part | version, released | from | verified by | licence |
+|---|---|---|---|---|
+| FFmpeg (`ffmpeg`, `ffprobe`) | 9.1 (n9.1-7-gb19b76de55), 2026-11-30 | github.com/FFmpeg-Builds/FFmpeg-Builds (BtbN), the monthly release `autobuild-2026-11-30-12-45` (monthly releases are kept two years, the daily ones two weeks) | its `checksums.sha256` and GitHub's digest (equal) | GPL-3.0-or-later (the GPL build: x264, x265) |
+| ImageMagick (`magick`, `convert`, `identify`, `mogrify`, `montage`, `composite`, `compare`) | 7.1.2-38, 2026-12-13 | github.com/ImageMagick/ImageMagick release, the portable Q16-HDRI build for glibc (librsvg, cairo, pango, libheif, libjxl ... built in; its SBOM `.cdx.json` beside it) | GitHub's digest | ImageMagick |
+| libgomp.so.1 (for ImageMagick) | GCC's, in scikit-learn 1.10.0's manylinux wheel, 2026-12-09 | PyPI | PyPI's SHA-256 | GPL-3.0-or-later WITH GCC-exception-3.1 |
+| VTracer (`vtracer`) | 1.0.0, 2026-11-30 | github.com/visioncortex/vtracer release (static, musl) | GitHub's digest | MIT |
+| Python packages | numpy 2.5.5, Pillow 13.0.0, opencv-python-headless 5.1.0.95, CairoSVG 2.9.1 (cairocffi 1.7.1, cffi 2.1.1, pycparser 3.12, cssselect2 0.10.1, tinycss2 1.5.1, webencodings 0.6.1, defusedxml 0.7.1), vtracer 1.0.0, potracer 0.0.4 | PyPI, CPython 3.14 wheels | PyPI's SHA-256 | BSD-3-Clause, MIT-CMU, Apache-2.0, LGPL-3.0-or-later, MIT-0, PSF-2.0, MIT, GPL-2.0-or-later |
+| Blender (`blender`, toolchain `art-blender`) | 5.3.1, 2026-12-08 | download.blender.org | blender.org's `blender-5.3.1.sha256` (unsigned, https) | GPL-2.0-or-later |
+
+- **ImageMagick.** The portable glibc build needs `libgomp.so.1` (OpenMP), which sandbox-ai's images do not have, and
+  the musl build needs musl's loader and LLVM's `libomp`. GCC publishes no binaries: the one file is taken out of the
+  scikit-learn wheel (auditwheel's copy of the manylinux image's GCC), put beside `magick` as `imagemagick/lib/
+  libgomp.so.1` and found through `LD_LIBRARY_PATH`, which the wrapper `bin/magick` sets for `magick` alone. The
+  portable build looks for fontconfig in a folder of its build machine: the wrapper names the system's (`/etc/fonts`)
+  unless the caller set one. It reads PDF, PS and EPS only with Ghostscript (AGPL, not here); it writes them.
+- **FFmpeg.** BtbN's static builds (made by GitHub Actions in a public repository; ffmpeg.org's download page links
+  them; x86_64 and aarch64) of the release branch 9.1; `ffplay` (a player) is left out. 342 MB of the
+  tree on x86_64: the GPL build links every codec statically.
+- **Python.** The wheels are CPython 3.14's, unpacked into `python/` (`PYTHONPATH={prefix}/python`): `art` requires
+  `python`, so `python3` on PATH is the toolchain's and `import numpy, PIL, cv2, cairosvg, vtracer, potrace` work
+  there and in a virtual environment. `cairosvg` loads the system's `libcairo.so.2` at run time (sandbox-ai's agent
+  images have it). `potracer` is our 80-line command around potracer (the Python port of Potrace 1.16; its own
+  `potrace-cli` needs `pkg_resources`, which Python 3.14 has not, and installs a package named `cli`).
+- **Blender.** The official build, unchanged; `bin/blender` always passes `--offline-mode` (no extension repositories
+  or remote asset libraries, whatever a preference says) and refuses `--online-mode`. Its Python ignores PYTHONPATH.
+  Cycles renders on the CPU; EEVEE and Workbench without a display use EGL with the system's Mesa (llvmpipe) - tried
+  with a 160x120 scene: Cycles 2 s, EEVEE 30-40 s. blender.org builds Linux for x86_64 only (ARM: macOS and Windows).
+  Blender links `libXi`, `libXrender` (X11) and, through USD, `libSM`, `libICE`: every agent image installs them, but
+  sandbox-ai's `toolchains.OWN_IMAGE` does not name them yet - until it does, a Podman start (and this CI's Podman
+  smoke test) refuses `art-blender`; under Bubblewrap the host's are checked.
+- **Left out.** Inkscape, GIMP and Krita (their Linux builds are AppImages only: unpacking one runs its own code or
+  needs a squashfs reader; their batch work is covered by cairosvg, ImageMagick's librsvg, Pillow and OpenCV), resvg
+  (its Linux builds 0.49 and 0.50 need glibc 2.43), autotrace (no maintained relocatable Linux build), Ghostscript.
 
 ## Versions
 

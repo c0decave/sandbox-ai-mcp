@@ -1,0 +1,453 @@
+{
+  "name": "art",
+  "version": "2026.12.1",
+  "title": "Graphics tools: ImageMagick, FFmpeg, VTracer, CairoSVG and Python imaging (headless)",
+  "description": "Graphics work for an agent, without a display: ImageMagick 7.1.2-38 (magick, convert, identify, mogrify, montage, composite, compare: convert, resize, compose; SVG through librsvg, HEIC, AVIF, JPEG XL, WebP, EXR), FFmpeg 9.1 (ffmpeg, ffprobe: a video from frames, frames from a video; x264, x265, VP9, AV1), VTracer 1.0.0 (vtracer: bitmap to SVG, colour or black-and-white), potracer (Potrace's algorithm in Python: bitmap to SVG), CairoSVG 2.9.1 (cairosvg: SVG to PNG, PDF, PS) and, importable in the python3 of the toolchain python (attached with it), numpy 2.5.5, Pillow 13.0.0, OpenCV 5.1 headless (cv2), cairosvg, vtracer and potrace. `art-help` prints examples. Nothing updates itself, phones home or is fetched at run time. Blender is the toolchain art-blender (x86_64 only).",
+  "license": "GPL-3.0-or-later AND ImageMagick AND MIT AND BSD-3-Clause AND Apache-2.0 AND LGPL-3.0-or-later AND GPL-2.0-or-later AND MIT-CMU AND MIT-0 AND PSF-2.0 AND GPL-3.0-or-later WITH GCC-exception-3.1",
+  "homepage": "https://github.com/c0decave/sandbox-ai-mcp",
+  "arches": [
+    "x86_64",
+    "aarch64"
+  ],
+  "vars": {
+    "btbn": {
+      "x86_64": "linux64",
+      "aarch64": "linuxarm64"
+    },
+    "imarch": {
+      "x86_64": "x64",
+      "aarch64": "arm64"
+    },
+    "gomp": {
+      "x86_64": "6a29c32d",
+      "aarch64": "dcaa4144"
+    }
+  },
+  "commands": {
+    "magick": "bin/magick",
+    "convert": "bin/convert",
+    "identify": "bin/identify",
+    "mogrify": "bin/mogrify",
+    "montage": "bin/montage",
+    "composite": "bin/composite",
+    "compare": "bin/compare",
+    "ffmpeg": "bin/ffmpeg",
+    "ffprobe": "bin/ffprobe",
+    "vtracer": "bin/vtracer",
+    "potracer": "bin/potracer",
+    "cairosvg": "bin/cairosvg",
+    "art-help": "bin/art-help"
+  },
+  "env": {
+    "PYTHONPATH": "{prefix}/python"
+  },
+  "caches": {},
+  "hosts": [],
+  "allow": [],
+  "needs": {
+    "glibc": "2.29",
+    "libraries": [
+      "libgcc_s.so.1",
+      "libstdc++.so.6",
+      "libz.so.1"
+    ]
+  },
+  "requires": [
+    "python"
+  ],
+  "build": [
+    {
+      "fetch": "ffmpeg.tar.xz",
+      "url": "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45/ffmpeg-n9.1-7-gb19b76de55-{btbn}-gpl-9.1.tar.xz",
+      "sha256": {
+        "x86_64": "1baa4ab43583a6c9882e7c7e61ed3bf16f8f09254c9a4265d616c30fe1fdf173",
+        "aarch64": "4d1269102e02fc809d6564c8c914b955e8210c7cda4a0ae6abaa8601a6388c0f"
+      },
+      "released": "2026-11-30"
+    },
+    {
+      "unpack": "ffmpeg.tar.xz",
+      "to": "ffmpeg",
+      "strip": 1,
+      "only": [
+        "bin/ffmpeg",
+        "bin/ffprobe",
+        "LICENSE.txt"
+      ]
+    },
+    {
+      "chmod": "ffmpeg/bin/ffmpeg",
+      "mode": "755"
+    },
+    {
+      "chmod": "ffmpeg/bin/ffprobe",
+      "mode": "755"
+    },
+    {
+      "fetch": "imagemagick.tar.xz",
+      "url": "https://github.com/ImageMagick/ImageMagick/releases/download/7.1.2-38/ImageMagick-7.1.2-38-portable-Q16-HDRI-linux-{imarch}.tar.xz",
+      "sha256": {
+        "x86_64": "a9be9e5cffddb10d037efa72929cc2f165d01d40efceb783855493eff307ebcd",
+        "aarch64": "e5980600cd7758d06db659faa3072cd1304fec102e8f1325b2bf355ec471e57e"
+      },
+      "released": "2026-12-13"
+    },
+    {
+      "unpack": "imagemagick.tar.xz",
+      "to": "imagemagick",
+      "strip": 1
+    },
+    {
+      "chmod": "imagemagick/bin/magick",
+      "mode": "755"
+    },
+    {
+      "fetch": "scikit_learn.whl",
+      "url": {
+        "x86_64": "https://files.pythonhosted.org/packages/0f/f5/8098acf84118e929ba84346bfc5976bd39ed6a784ddca164bb5095fbb34c/scikit_learn-1.10.0-cp314-cp314-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+        "aarch64": "https://files.pythonhosted.org/packages/e4/ee/61544d87dc0218f368e6b2b0bf12ebf4a97578ad0aa5586ed042c383dda3/scikit_learn-1.10.0-cp314-cp314-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl"
+      },
+      "sha256": {
+        "x86_64": "529afc9746ace0f4d21b65f2cb7b152eae873ac5f8ff193cbc04cd81357e9e10",
+        "aarch64": "7fd06a3fd0cb67197a9da5a43ee85c368f5368fa9206a09532398500cc0e24b6"
+      },
+      "released": "2026-12-09"
+    },
+    {
+      "unpack": "scikit_learn.whl",
+      "to": "imagemagick/lib",
+      "strip": 1,
+      "only": [
+        "libgomp-{gomp}.so.1.0.0"
+      ]
+    },
+    {
+      "move": "imagemagick/lib/libgomp-{gomp}.so.1.0.0",
+      "to": "imagemagick/lib/libgomp.so.1"
+    },
+    {
+      "fetch": "gcc-COPYING3",
+      "url": "https://raw.githubusercontent.com/gcc-mirror/gcc/04696df09633baf97cdbbdd6e9929b9d472161d3/COPYING3",
+      "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+    },
+    {
+      "copy": "gcc-COPYING3",
+      "to": "licenses/gcc-runtime/COPYING3",
+      "mode": "644"
+    },
+    {
+      "fetch": "gcc-COPYING.RUNTIME",
+      "url": "https://raw.githubusercontent.com/gcc-mirror/gcc/04696df09633baf97cdbbdd6e9929b9d472161d3/COPYING.RUNTIME",
+      "sha256": "9d6b43ce4d8de0c878bf16b54d8e7a10d9bd42b75178153e3af6a815bdc90f74"
+    },
+    {
+      "copy": "gcc-COPYING.RUNTIME",
+      "to": "licenses/gcc-runtime/COPYING.RUNTIME",
+      "mode": "644"
+    },
+    {
+      "fetch": "vtracer.tar.gz",
+      "url": "https://github.com/visioncortex/vtracer/releases/download/1.0.0/vtracer-{arch}-unknown-linux-musl.tar.gz",
+      "sha256": {
+        "x86_64": "813381aa7daeb0423033145f8b8f95e730334fe3857bacdc338167e3af9cd4f8",
+        "aarch64": "ad8b52cec2f4b8da7538988d7d0ebea96d31ba2eda7c31c9b900d0b33d560c5e"
+      },
+      "released": "2026-11-30"
+    },
+    {
+      "unpack": "vtracer.tar.gz",
+      "to": "vtracer",
+      "only": [
+        "vtracer"
+      ]
+    },
+    {
+      "chmod": "vtracer/vtracer",
+      "mode": "755"
+    },
+    {
+      "fetch": "vtracer-LICENSE",
+      "url": "https://raw.githubusercontent.com/visioncortex/vtracer/f045d9e93ad89cbd0339d998a5337d3c8d937a75/LICENSE",
+      "sha256": "81ee739f355765c110fc89feff14ffffce829901f96ba811fd0b65a41a8636c7"
+    },
+    {
+      "copy": "vtracer-LICENSE",
+      "to": "licenses/vtracer/LICENSE",
+      "mode": "644"
+    },
+    {
+      "fetch": "numpy.whl",
+      "url": {
+        "x86_64": "https://files.pythonhosted.org/packages/a4/1f/fcdce1061fba2bfb2e9bfda01fbd8132d5f7522a4f7c8e2b2f629d54ee38/numpy-2.5.5-cp314-cp314-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+        "aarch64": "https://files.pythonhosted.org/packages/26/5b/5cd4b88a64bb57ca6d3bd6a9e057db445544a2179a2ebf985660e0454648/numpy-2.5.5-cp314-cp314-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl"
+      },
+      "sha256": {
+        "x86_64": "c48960d420e90cf305cb1fde0d4e6082cc90512cda87a9acf0b6e04e91cf4abe",
+        "aarch64": "cc6eb7502facce90349b4097a26821af224aaa0ab36e78304711cdb544352882"
+      },
+      "released": "2026-11-15"
+    },
+    {
+      "unpack": "numpy.whl",
+      "to": "python"
+    },
+    {
+      "fetch": "pillow.whl",
+      "url": {
+        "x86_64": "https://files.pythonhosted.org/packages/1d/f2/1371707ce438ba9a43f9d24089828494ec6f9396e28cd7903aa704dd6306/pillow-13.0.0-cp314-cp314-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+        "aarch64": "https://files.pythonhosted.org/packages/83/16/b603274617b3e6728da3a0133d4fba1ea8d7fbe0c4ea5fef9cbffa398b8b/pillow-13.0.0-cp314-cp314-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl"
+      },
+      "sha256": {
+        "x86_64": "e91c2b1cbeae768c98752e67e717e283d68dae45717b41f2d91eaee648e37b7d",
+        "aarch64": "5933fcea5a5ba64c686f55c886a115cbfd92f2900460784a1e79909fdbafd7b6"
+      },
+      "released": "2026-10-16"
+    },
+    {
+      "unpack": "pillow.whl",
+      "to": "python"
+    },
+    {
+      "fetch": "opencv_python_headless.whl",
+      "url": {
+        "x86_64": "https://files.pythonhosted.org/packages/c2/be/cdf44e32b580af6c0e8f237665c538e6a5a37872f865e92e08fb854d5fd9/opencv_python_headless-5.1.0.95-cp37-abi3-manylinux_2_28_x86_64.whl",
+        "aarch64": "https://files.pythonhosted.org/packages/26/db/73313673e5c07eb4023c929022e6ef5f7cfd7885f7ea14019b1e1f74540a/opencv_python_headless-5.1.0.95-cp37-abi3-manylinux_2_28_aarch64.whl"
+      },
+      "sha256": {
+        "x86_64": "7d387d4a64abe0c737440d38b5a90822f9bbcc10c8ce06a35904d6ecf7a2fb30",
+        "aarch64": "11d9753e15b8b3c56e6aa765139f722ca19ff26016d43bc81035f5d122731a81"
+      },
+      "released": "2026-11-17"
+    },
+    {
+      "unpack": "opencv_python_headless.whl",
+      "to": "python"
+    },
+    {
+      "fetch": "cffi.whl",
+      "url": {
+        "x86_64": "https://files.pythonhosted.org/packages/e9/02/4e7d553a7ac4b4238b38b3c1b80d486e9d4436f8d2acbf87a0997fe3f402/cffi-2.1.1-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+        "aarch64": "https://files.pythonhosted.org/packages/67/b8/b42132ca113dc567d37684437b46ca1dafc885902b02a110a02d5b511857/cffi-2.1.1-cp314-cp314-manylinux2014_aarch64.manylinux_2_17_aarch64.whl"
+      },
+      "sha256": {
+        "x86_64": "b0431303acaea1089ad4b3e9ce4e6518193def1118d4073ca848635ee4ea2e96",
+        "aarch64": "58acb8ab8e295e6c5ea12f888cbb13cf21511ef2a3303a23f4325c29d17fe5c1"
+      },
+      "released": "2026-08-03"
+    },
+    {
+      "unpack": "cffi.whl",
+      "to": "python"
+    },
+    {
+      "fetch": "pycparser.whl",
+      "url": "https://files.pythonhosted.org/packages/b6/ae/315bbeee126a769cbde43cf4908acb4b40408d8bf8bbf334dd7368d8dadf/pycparser-3.12-py3-none-any.whl",
+      "sha256": "a076f3f489b39b43ed13563a1dafe42447445bec2e294154ec5c57fcdda4c85e",
+      "released": "2026-10-22"
+    },
+    {
+      "unpack": "pycparser.whl",
+      "to": "python"
+    },
+    {
+      "fetch": "cairocffi.whl",
+      "url": "https://files.pythonhosted.org/packages/93/d8/ba13451aa6b745c49536e87b6bf8f629b950e84bd0e8308f7dc6883b67e2/cairocffi-1.7.1-py3-none-any.whl",
+      "sha256": "9803a0e11f6c962f3b0ae2ec8ba6ae45e957a146a004697a1ac1bbf16b073b3f",
+      "released": "2024-06-18"
+    },
+    {
+      "unpack": "cairocffi.whl",
+      "to": "python"
+    },
+    {
+      "fetch": "cairosvg.whl",
+      "url": "https://files.pythonhosted.org/packages/41/51/8041c2e70649e5b7f2a0aedbbbd0609ac099cfaa0cbde2014279c9c05756/cairosvg-2.9.1-py3-none-any.whl",
+      "sha256": "f91c5628e834be024a0ed4544d76261cd84016a4c73bcdf26c386495825c05a1",
+      "released": "2026-09-07"
+    },
+    {
+      "unpack": "cairosvg.whl",
+      "to": "python"
+    },
+    {
+      "fetch": "cssselect2.whl",
+      "url": "https://files.pythonhosted.org/packages/bd/59/6b1daa3b94de8970e2a2787ba73616c2d0675d2f948ef4cad8bef7f21bc6/cssselect2-0.10.1-py3-none-any.whl",
+      "sha256": "25cc4494d55985d6a6da359be48da6ce98c28dcbafa2314c383ace3fc32ec868",
+      "released": "2026-08-31"
+    },
+    {
+      "unpack": "cssselect2.whl",
+      "to": "python"
+    },
+    {
+      "fetch": "tinycss2.whl",
+      "url": "https://files.pythonhosted.org/packages/60/45/c7b5c3168458db837e8ceab06dc77824e18202679d0463f0e8f002143a97/tinycss2-1.5.1-py3-none-any.whl",
+      "sha256": "3415ba0f5839c062696996998176c4a3751d18b7edaaeeb658c9ce21ec150661",
+      "released": "2025-11-23"
+    },
+    {
+      "unpack": "tinycss2.whl",
+      "to": "python"
+    },
+    {
+      "fetch": "webencodings.whl",
+      "url": "https://files.pythonhosted.org/packages/77/c6/040cbc72480d789a5f40d63fb484d3106554c4dfa2d2b70ad5022057750f/webencodings-0.6.1-py3-none-any.whl",
+      "sha256": "7fab6269c8bf237c657876b52058ccb182e861518d1c695c1a9aaa8c1c105d5b",
+      "released": "2026-08-15"
+    },
+    {
+      "unpack": "webencodings.whl",
+      "to": "python"
+    },
+    {
+      "fetch": "defusedxml.whl",
+      "url": "https://files.pythonhosted.org/packages/07/6c/aa3f2f849e01cb6a001cd8554a88d4c77c5c1a31c95bdf1cf9301e6d9ef4/defusedxml-0.7.1-py2.py3-none-any.whl",
+      "sha256": "a352e7e428770286cc899e2542b6cdaedb2b4953ff269a210103ec58f6198a61",
+      "released": "2021-03-08"
+    },
+    {
+      "unpack": "defusedxml.whl",
+      "to": "python"
+    },
+    {
+      "fetch": "vtracer.whl",
+      "url": {
+        "x86_64": "https://files.pythonhosted.org/packages/5e/e1/56888e86a6f4bb5fddae4f9537fba5588d00710e35667f46241613773c6a/vtracer-1.0.0-cp38-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+        "aarch64": "https://files.pythonhosted.org/packages/9d/7c/e90934124b0dc3d4a29b2fb4709fc8bfa903eaab59f13de953ee99d0956b/vtracer-1.0.0-cp38-abi3-manylinux2014_aarch64.manylinux_2_17_aarch64.whl"
+      },
+      "sha256": {
+        "x86_64": "4f7bef8c056d55e1ea817d16f96172eb6b2e11829cede04ecdd9bbcb6081a770",
+        "aarch64": "c1b7f5848cce2701773a7d0c887fae9ec2670e607128826489c3ba6faedbeec2"
+      },
+      "released": "2026-11-30"
+    },
+    {
+      "unpack": "vtracer.whl",
+      "to": "python"
+    },
+    {
+      "fetch": "potracer.whl",
+      "url": "https://files.pythonhosted.org/packages/44/1b/98a371d1b72cf004555698362266889a87c9bb0bed14a814652b32972034/potracer-0.0.4-py2.py3-none-any.whl",
+      "sha256": "350bb2c7c8532059165264974617d460999e0215cf2f459c0616fa8805c27ce6",
+      "released": "2022-01-26"
+    },
+    {
+      "unpack": "potracer.whl",
+      "to": "python"
+    },
+    {
+      "link": "bin/ffmpeg",
+      "to": "../ffmpeg/bin/ffmpeg"
+    },
+    {
+      "link": "bin/ffprobe",
+      "to": "../ffmpeg/bin/ffprobe"
+    },
+    {
+      "link": "bin/vtracer",
+      "to": "../vtracer/vtracer"
+    },
+    {
+      "write": "bin/magick",
+      "text": "#!/bin/sh\n# sandbox-ai-mcp toolchain art: ImageMagick 7.1.2-38, the portable Q16-HDRI build of imagemagick.org, unchanged\n# (librsvg, cairo, pango, fontconfig, libheif, libjxl, libwebp, OpenEXR, LibRaw ... built in), with GCC's OpenMP\n# runtime (libgomp) beside it. ImageMagick has no update check and no telemetry; it reads a URL only when a command\n# names one. identify, mogrify, montage, composite, compare are `magick TOOL`; convert is `magick` itself.\nP={prefix}/imagemagick\nLD_LIBRARY_PATH=$P/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}\nexport LD_LIBRARY_PATH\n# Fonts: the system's fontconfig (the portable build's own default is a folder of its build machine).\nif [ -z \"${FONTCONFIG_FILE:-}\" ] && [ -z \"${FONTCONFIG_PATH:-}\" ] && [ -d /etc/fonts ]; then\n  FONTCONFIG_PATH=/etc/fonts\n  export FONTCONFIG_PATH\nfi\ntool=$(basename \"$0\")\ncase \"$tool\" in\n  identify|mogrify|montage|composite|compare|conjure|stream|import|animate|display) exec \"$P/bin/magick\" \"$tool\" \"$@\" ;;\n  *) exec \"$P/bin/magick\" \"$@\" ;;\nesac\n",
+      "mode": "755"
+    },
+    {
+      "link": "bin/convert",
+      "to": "magick"
+    },
+    {
+      "link": "bin/identify",
+      "to": "magick"
+    },
+    {
+      "link": "bin/mogrify",
+      "to": "magick"
+    },
+    {
+      "link": "bin/montage",
+      "to": "magick"
+    },
+    {
+      "link": "bin/composite",
+      "to": "magick"
+    },
+    {
+      "link": "bin/compare",
+      "to": "magick"
+    },
+    {
+      "write": "bin/cairosvg",
+      "text": "#!/bin/sh\n# sandbox-ai-mcp toolchain art: CairoSVG 2.9.1 - SVG to PNG, PDF, PS, EPS or SVG - on the python3 of the sandbox (the\n# toolchain python, attached with art) with this toolchain's Python packages. It draws with the system's cairo\n# (libcairo.so.2, which sandbox-ai's agent images have). External files and URLs an SVG names are read only with -u.\nPYTHONPATH=\"{prefix}/python${PYTHONPATH:+:$PYTHONPATH}\" exec python3 -s -B -c 'import sys\nfrom cairosvg.__main__ import main\nsys.argv[0] = \"cairosvg\"\nmain()' \"$@\"\n",
+      "mode": "755"
+    },
+    {
+      "write": "bin/potracer",
+      "text": "#!/bin/sh\n# sandbox-ai-mcp toolchain art: potracer, the pure-Python port of Potrace 1.16 (black-and-white bitmap to SVG paths), on\n# the python3 of the sandbox with this toolchain's Python packages.\nPYTHONPATH=\"{prefix}/python${PYTHONPATH:+:$PYTHONPATH}\" exec python3 -s -B \"{prefix}/libexec/potracer.py\" \"$@\"\n",
+      "mode": "755"
+    },
+    {
+      "write": "libexec/potracer.py",
+      "text": "\"\"\"potracer: trace a bitmap into an SVG of filled paths (Potrace's algorithm, the Python port potracer 0.0.4).\n\n    potracer INPUT [-o OUTPUT.svg] [-k BLACKLEVEL] [-i] [-t TURDSIZE] [-a ALPHAMAX] [-n] [-O OPTTOLERANCE]\n             [-z TURNPOLICY] [-C COLOR]\n\nINPUT is any image Pillow reads; pixels darker than BLACKLEVEL (0..1, default 0.5) are traced (-i: the lighter ones).\nThe options are Potrace's own. sandbox-ai-mcp toolchain art.\n\"\"\"\nimport argparse\nimport sys\n\nimport potrace\nfrom PIL import Image\n\nPOLICIES = {\"black\": potrace.POTRACE_TURNPOLICY_BLACK, \"white\": potrace.POTRACE_TURNPOLICY_WHITE,\n            \"left\": potrace.POTRACE_TURNPOLICY_LEFT, \"right\": potrace.POTRACE_TURNPOLICY_RIGHT,\n            \"minority\": potrace.POTRACE_TURNPOLICY_MINORITY, \"majority\": potrace.POTRACE_TURNPOLICY_MAJORITY,\n            \"random\": potrace.POTRACE_TURNPOLICY_RANDOM}\n\n\ndef svg(path, width, height, color):\n    parts = []\n    for curve in path:\n        parts.append(\"M%.3f,%.3f\" % (curve.start_point.x, curve.start_point.y))\n        for segment in curve.segments:\n            if segment.is_corner:\n                parts.append(\"L%.3f,%.3f L%.3f,%.3f\" % (segment.c.x, segment.c.y, segment.end_point.x,\n                                                        segment.end_point.y))\n            else:\n                parts.append(\"C%.3f,%.3f %.3f,%.3f %.3f,%.3f\" % (segment.c1.x, segment.c1.y, segment.c2.x,\n                                                                 segment.c2.y, segment.end_point.x,\n                                                                 segment.end_point.y))\n        parts.append(\"z\")\n    return ('<svg xmlns=\"http://www.w3.org/2000/svg\" version=\"1.1\" width=\"%d\" height=\"%d\" viewBox=\"0 0 %d %d\">\\n'\n            '<path fill=\"%s\" fill-rule=\"evenodd\" stroke=\"none\" d=\"%s\"/>\\n</svg>\\n'\n            % (width, height, width, height, color, \" \".join(parts)))\n\n\ndef main(argv=None):\n    parser = argparse.ArgumentParser(prog=\"potracer\", description=__doc__.split(\"\\n\\n\")[0])\n    parser.add_argument(\"input\", help=\"the bitmap (PNG, JPEG, BMP, PBM ...)\")\n    parser.add_argument(\"-o\", \"--output\", default=\"-\", help=\"the SVG (default: standard output)\")\n    parser.add_argument(\"-k\", \"--blacklevel\", type=float, default=0.5, help=\"threshold 0..1 (default 0.5)\")\n    parser.add_argument(\"-i\", \"--invert\", action=\"store_true\", help=\"trace the light pixels instead\")\n    parser.add_argument(\"-t\", \"--turdsize\", type=int, default=2, help=\"suppress speckles of up to this many pixels\")\n    parser.add_argument(\"-a\", \"--alphamax\", type=float, default=1.0, help=\"corner threshold (0: polygons)\")\n    parser.add_argument(\"-n\", \"--longcurve\", action=\"store_true\", help=\"no curve optimisation\")\n    parser.add_argument(\"-O\", \"--opttolerance\", type=float, default=0.2, help=\"curve optimisation tolerance\")\n    parser.add_argument(\"-z\", \"--turnpolicy\", choices=sorted(POLICIES), default=\"minority\")\n    parser.add_argument(\"-C\", \"--color\", default=\"#000000\", help=\"fill colour (default #000000)\")\n    args = parser.parse_args(argv)\n    with Image.open(args.input) as image:\n        image.load()\n        if image.mode in (\"RGBA\", \"LA\", \"P\"):\n            background = Image.new(\"RGBA\", image.size, (255, 255, 255, 255))\n            background.alpha_composite(image.convert(\"RGBA\"))\n            image = background\n        bitmap = potrace.Bitmap(image, blacklevel=args.blacklevel)\n        width, height = image.size\n    if args.invert:\n        bitmap.invert()\n    path = bitmap.trace(turdsize=args.turdsize, turnpolicy=POLICIES[args.turnpolicy], alphamax=args.alphamax,\n                        opticurve=not args.longcurve, opttolerance=args.opttolerance)\n    text = svg(path, width, height, args.color)\n    if args.output == \"-\":\n        sys.stdout.write(text)\n    else:\n        with open(args.output, \"w\", encoding=\"utf-8\") as stream:\n            stream.write(text)\n    return 0\n\n\nif __name__ == \"__main__\":\n    sys.exit(main())\n",
+      "mode": "644"
+    },
+    {
+      "write": "bin/art-help",
+      "text": "#!/bin/sh\n# sandbox-ai-mcp toolchain art: how to use it.\nexec cat {prefix}/README.md\n",
+      "mode": "755"
+    },
+    {
+      "write": "README.md",
+      "text": "# Toolchain art (sandbox-ai-mcp)\n\nGraphics work without a display: raster images, SVG, vectorising, video from frames. Mounted read-only at\n`/opt/toolchains/art`; its commands are on PATH. Blender is the toolchain `art-blender` (x86_64 only): `art-blender-help`.\n\n| command | what |\n|---|---|\n| `magick` (`convert`, `identify`, `mogrify`, `montage`, `composite`, `compare`) | ImageMagick 7.1.2-38: convert, resize, crop, compose, annotate; reads SVG (librsvg), HEIC, AVIF, JPEG XL, WebP, TIFF, EXR, RAW |\n| `ffmpeg`, `ffprobe` | FFmpeg 9.1 (static, GPL: x264, x265, libvpx, AV1 ...): video from frames, frames from video, transcoding |\n| `vtracer` | VTracer 1.0.0: bitmap to SVG - colour (photos, posters) or black-and-white |\n| `potracer` | Potrace's algorithm (Python port): black-and-white bitmap to SVG |\n| `cairosvg` | CairoSVG 2.9.1: SVG to PNG, PDF, PS, EPS |\n| `python3` | with `numpy` 2.5.5, `PIL` (Pillow 13.0.0), `cv2` (OpenCV 5.1, headless), `cairosvg`, `vtracer`, `potrace` importable (the toolchain python 3.14) |\n\nExamples:\n\n```sh\nmagick in.png -resize 50% out.jpg                      # convert and resize\nmagick in.jpg -resize 800x800^ -gravity center -extent 800x800 square.png\nmagick identify -format '%w x %h %m\\n' *.png\nmagick drawing.svg -density 192 drawing.png             # SVG to PNG (librsvg)\ncairosvg drawing.svg -o drawing.pdf                     # SVG to vector PDF (also .png, .ps, .eps)\nvtracer logo.png logo.svg                               # colour vectorising (--preset bw|poster|photo)\npotracer scan.png -o scan.svg                           # black-and-white, Potrace-style\nffmpeg -framerate 24 -i frame_%04d.png -c:v libx264 -pix_fmt yuv420p -crf 18 movie.mp4\nffmpeg -i movie.mp4 -vf fps=2 thumb_%03d.png            # frames from a video\nffmpeg -i movie.mp4 -vf \"fps=12,scale=480:-1\" anim.gif\npython3 -c 'from PIL import Image; Image.open(\"in.png\").resize((64, 64)).save(\"icon.png\")'\npython3 -c 'import cv2; e = cv2.Canny(cv2.imread(\"in.png\", 0), 100, 200); cv2.imwrite(\"edges.png\", e)'\npython3 -c 'import vtracer; vtracer.convert_file(\"in.png\", \"out.svg\", vtracer.Config(clustering=\"bw\"))'\n```\n\nNotes: nothing here updates itself, phones home or fetches anything at run time (a URL is read only when a command\nnames one, and only where the sandbox's allow-list lets it). Text in SVGs and `label:` uses the system's fonts\n(fontconfig; sandbox-ai's images have DejaVu and Liberation). `cairosvg` draws with the system's cairo. ImageMagick reads\nPDF/PS/EPS only through Ghostscript, which is not part of this toolchain (writing them works). An SVG rendered by\nImageMagick may print \"Fontconfig warning: using without calling FcInit()\": harmless.\n",
+      "mode": "644"
+    },
+    {
+      "write": "NOTICE.txt",
+      "text": "The toolchain art of sandbox-ai-mcp: command-line graphics tools and Python packages, each the upstream release\nunchanged, pinned by SHA-256 in the entry's \"sources\"; licence texts in licenses/ and inside each tree.\n\nFFmpeg 9.1 (n9.1-7-gb19b76de55)   GPL-3.0-or-later (this build links GPL libraries: x264, x265 ...)\n    the static build of github.com/FFmpeg-Builds/FFmpeg-Builds (BtbN), release autobuild-2026-11-30-12-45\n    (ffmpeg/LICENSE.txt; the sources of every library and the build scripts: that repository at that release)\nImageMagick 7.1.2-38               ImageMagick license (Apache-2.0 style; imagemagick/LICENSE)\n    the portable Q16-HDRI Linux build of github.com/ImageMagick/ImageMagick; its statically linked libraries\n    (librsvg, cairo, pango, glib, fontconfig, freetype, harfbuzz, libheif, libde265, libjxl, libwebp, libpng,\n    libjpeg-turbo, libtiff, OpenEXR, LibRaw, lcms2, liblqr, libxml2, zlib, zstd, bzip2, xz ...) and their licences are\n    listed in the release's SBOM ImageMagick-7.1.2-38-portable-Q16-HDRI-linux-{x64,arm64}.cdx.json\nlibgomp.so.1 (imagemagick/lib)     GPL-3.0-or-later WITH GCC-exception-3.1 (licenses/gcc-runtime/)\n    GCC's OpenMP runtime, as scikit-learn 1.10.0's manylinux wheel on PyPI carries it (scikit_learn.libs/)\nVTracer 1.0.0                      MIT (licenses/vtracer/LICENSE)\n    github.com/visioncortex/vtracer release (vtracer/vtracer, static; the Python module vtracer in python/)\nPython packages (python/; each licence in its *.dist-info):\n    numpy 2.5.5 (BSD-3-Clause and others), Pillow 13.0.0 (MIT-CMU), opencv-python-headless 5.1.0.95\n    (Apache-2.0; its bundled libraries: LICENSE-3RD-PARTY.txt), CairoSVG 2.9.1 (LGPL-3.0-or-later),\n    cairocffi 1.7.1 (BSD-3-Clause), cffi 2.1.1 (MIT-0), pycparser 3.12 (BSD-3-Clause), cssselect2 0.10.1\n    (BSD-3-Clause), tinycss2 1.5.1 (BSD-3-Clause), webencodings 0.6.1 (BSD-3-Clause), defusedxml 0.7.1 (PSF-2.0),\n    vtracer 1.0.0 (MIT), potracer 0.0.4 (GPL-2.0-or-later: a port of Potrace by Peter Selinger)\nOur own files: bin/* (wrappers), libexec/potracer.py, README.md, this file.\n",
+      "mode": "644"
+    }
+  ],
+  "smoke": [
+    {
+      "run": "magick -version",
+      "expect": "ImageMagick 7.1.2-38"
+    },
+    {
+      "run": "magick -size 64x48 gradient:red-blue in.png && convert in.png -resize 50% out.jpg && identify -format '%w x %h %m\\n' out.jpg && mogrify -format webp in.png && identify in.webp",
+      "expect": "32 x 24 JPEG"
+    },
+    {
+      "files": {
+        "t.svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"120\"><rect x=\"10\" y=\"10\" width=\"180\" height=\"100\" rx=\"15\" fill=\"#2060c0\"/><circle cx=\"100\" cy=\"60\" r=\"30\" fill=\"#f0c020\"/><text x=\"100\" y=\"108\" font-family=\"DejaVu Sans\" font-size=\"14\" text-anchor=\"middle\" fill=\"white\">hello svg</text></svg>\n"
+      },
+      "run": "magick t.svg t.png 2>/dev/null && identify -format '%w x %h\\n' t.png && cairosvg t.svg -o t.pdf && head -c 5 t.pdf && echo && cairosvg t.svg -o t2.png && identify -format 'cairosvg %w x %h\\n' t2.png",
+      "expect": "cairosvg 200 x 120"
+    },
+    {
+      "run": "magick -size 80x80 xc:white -fill black -draw 'circle 40,40 40,10' c.png && vtracer c.png c.svg && potracer c.png -o p.svg && grep -c '<path' c.svg && grep -o '<path fill=' p.svg",
+      "expect": "<path fill="
+    },
+    {
+      "files": {
+        "frames.py": "from PIL import Image\nfor i in range(10):\n    Image.new('RGB', (64, 64), (i * 25, 100, 200)).save('frame_%03d.png' % i)\n"
+      },
+      "run": "python3 frames.py && ffmpeg -loglevel error -framerate 10 -i frame_%03d.png -c:v libx264 -pix_fmt yuv420p movie.mp4 && ffprobe -v error -count_frames -show_entries stream=codec_name,nb_read_frames -of csv=p=0 movie.mp4",
+      "expect": "h264,10"
+    },
+    {
+      "files": {
+        "check.py": "import numpy, PIL, cv2, cairosvg, vtracer, potrace\nfrom PIL import Image\nImage.new('RGB', (40, 30), (200, 50, 50)).save('a.png')\nsmall = cv2.resize(cv2.imread('a.png'), (20, 15))\nvtracer.convert_file('a.png', 'a.svg', vtracer.Config(clustering='bw'))\nprint(numpy.__version__, PIL.__version__, cv2.__version__, cairosvg.__version__, small.shape,\n      open('a.svg').read().startswith('<?xml'))\n"
+      },
+      "run": "python3 check.py",
+      "expect": "2.5.5 13.0.0 5.1.0 2.9.1 (15, 20, 3) True"
+    },
+    {
+      "run": "art-help | head -n 1",
+      "expect": "# Toolchain art"
+    }
+  ],
+  "smoke_apt": [
+    "libcairo2"
+  ],
+  "notes": "The version is this bundle's (year.month.revision); each tool's is in the description and the sources. Pins: FFmpeg is BtbN's static build (github.com/FFmpeg-Builds/FFmpeg-Builds; the monthly release that is kept two years, SHA-256 equal to its checksums.sha256 and GitHub's digest), ImageMagick its own portable build (GitHub release, GitHub's digest; its SBOM .cdx.json beside it), VTracer its GitHub release (GitHub's digest), the Python wheels PyPI's (JSON API SHA-256). ImageMagick's glibc build needs libgomp.so.1, which sandbox-ai's images do not have: imagemagick/lib/libgomp.so.1 is GCC's OpenMP runtime as scikit-learn 1.10.0's manylinux wheel carries it (only that file is taken), found through LD_LIBRARY_PATH set by the wrapper bin/magick alone. The Python packages are for CPython 3.14 (requires python). cairosvg loads the system's libcairo.so.2 at run time (sandbox-ai's agent images have it; smoke_apt adds it to the smoke image). Left out: Blender (the toolchain art-blender, x86_64 only), Inkscape, GIMP and Krita (Linux builds only as AppImage: unpacking one runs its own code or needs a squashfs reader; Inkscape's export is covered by cairosvg and ImageMagick's librsvg, GIMP's batch work by ImageMagick, Pillow and OpenCV), autotrace (no maintained relocatable Linux build), resvg (its Linux builds 0.49 and 0.50 need glibc 2.43), Ghostscript (AGPL; ImageMagick reads PDF, PS and EPS only with it), FFmpeg's ffplay (a player)."
+}

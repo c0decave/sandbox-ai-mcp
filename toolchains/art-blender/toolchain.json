@@ -1,0 +1,119 @@
+{
+  "name": "art-blender",
+  "version": "5.3.1",
+  "title": "Blender (headless rendering and bpy scripting)",
+  "description": "Blender 5.3.1, the official Linux build of blender.org, unchanged: `blender -b` renders a .blend or a scene a bpy script builds (`blender -b --python script.py`), with Cycles on the CPU, and EEVEE and Workbench through EGL and the system's Mesa (software rendering) when there is no display. Its own Python 3.13 with numpy. Always offline (--offline-mode: no extension repositories, no remote assets); no telemetry, no update check. `art-blender-help` prints examples. x86_64 only: blender.org publishes no Linux build for ARM. Image, SVG and video tools: the toolchain art.",
+  "license": "GPL-2.0-or-later",
+  "homepage": "https://www.blender.org/",
+  "arches": [
+    "x86_64"
+  ],
+  "commands": {
+    "blender": "bin/blender",
+    "art-blender-help": "bin/art-blender-help"
+  },
+  "env": {},
+  "caches": {},
+  "hosts": [],
+  "allow": [],
+  "needs": {
+    "glibc": "2.28",
+    "libraries": [
+      "libX11.so.6",
+      "libXext.so.6",
+      "libXfixes.so.3",
+      "libXi.so.6",
+      "libXrender.so.1",
+      "libxkbcommon.so.0",
+      "libSM.so.6",
+      "libICE.so.6",
+      "libGL.so.1",
+      "libstdc++.so.6",
+      "libgcc_s.so.1"
+    ]
+  },
+  "requires": [],
+  "optional": [
+    "blender/lib/libOpenImageDenoise_device_cuda*",
+    "blender/lib/libOpenImageDenoise_device_hip*",
+    "blender/lib/libOpenImageDenoise_device_sycl*",
+    "blender/lib/libur_adapter_level_zero*",
+    "blender/lib/libMaterialXRenderGlsl*",
+    "blender/lib/libMaterialXRenderHw*",
+    "*/site-packages/MaterialX/PyMaterialXRenderGlsl*",
+    "*/lib-dynload/_curses*",
+    "*/lib-dynload/_uuid*"
+  ],
+  "build": [
+    {
+      "fetch": "blender.tar.xz",
+      "url": "https://download.blender.org/release/Blender5.3/blender-5.3.1-linux-x64.tar.xz",
+      "sha256": "32949925325bb85ee4273ea4c05841aa7abad81c5549c1543409f6824bc182fe",
+      "released": "2026-12-08"
+    },
+    {
+      "unpack": "blender.tar.xz",
+      "to": "blender",
+      "strip": 1
+    },
+    {
+      "write": "bin/blender",
+      "text": "#!/bin/sh\n# sandbox-ai-mcp toolchain art-blender: Blender 5.3.1, the official Linux build of blender.org, unchanged.\n# Always --offline-mode: Blender does not go online (no extension repositories, no remote asset libraries), whatever a\n# preference or a script asks. It has no telemetry and no update check of its own. Its Python (3.13, with numpy)\n# ignores PYTHONPATH and the user's site folder unless --python-use-system-env is given.\nfor arg in \"$@\"; do\n  case \"$arg\" in\n    --online-mode)\n      echo \"blender: --online-mode is switched off in the toolchain art-blender (nothing is fetched at run time)\" >&2\n      exit 2 ;;\n  esac\ndone\nexec {prefix}/blender/blender --offline-mode \"$@\"\n",
+      "mode": "755"
+    },
+    {
+      "write": "bin/art-blender-help",
+      "text": "#!/bin/sh\n# sandbox-ai-mcp toolchain art-blender: how to use it.\nexec cat {prefix}/README.md\n",
+      "mode": "755"
+    },
+    {
+      "write": "README.md",
+      "text": "# Toolchain art-blender (sandbox-ai-mcp)\n\nBlender 5.3.1 (the official Linux build of blender.org, x86_64 only: blender.org publishes no Linux build for ARM) for\nrendering and scripting without a display. Mounted read-only at `/opt/toolchains/art-blender`; `blender` is on PATH.\nImage, SVG and video tools are the toolchain `art` (`art-help`).\n\n```sh\nblender -b scene.blend -o //render_#### -F PNG -f 1          # render frame 1 of a .blend (-a: the animation)\nblender -b scene.blend -E CYCLES -f 1 -- --cycles-device CPU  # Cycles on the CPU\nblender -b --factory-startup --python make_scene.py -- out.png   # build a scene with bpy, render it\nblender -b --python-expr 'import bpy; print(bpy.app.version_string)'\n```\n\nA bpy script (run with `blender -b --factory-startup --python make_scene.py -- out.png`):\n\n```python\nimport bpy, os, sys\nout = os.path.abspath(sys.argv[sys.argv.index(\"--\") + 1])\nbpy.ops.wm.read_factory_settings(use_empty=True)\nscene = bpy.context.scene\nbpy.ops.mesh.primitive_monkey_add()\nbpy.ops.object.light_add(type=\"SUN\", location=(3, -3, 5))\nbpy.ops.object.camera_add(location=(0, -4, 0.5), rotation=(1.48, 0, 0))\nscene.camera = bpy.context.object\nscene.render.engine = \"CYCLES\"            # or \"BLENDER_EEVEE\", \"BLENDER_WORKBENCH\"\nscene.cycles.device, scene.cycles.samples = \"CPU\", 16\nscene.render.resolution_x, scene.render.resolution_y = 640, 480\nscene.render.filepath = out\nbpy.ops.render.render(write_still=True)\n```\n\n- **Engines.** Cycles renders on the CPU anywhere. EEVEE and Workbench need OpenGL: without a display Blender takes\n  EGL with the system's Mesa (software rendering, llvmpipe; sandbox-ai's agent images have it) - slower than Cycles\n  for small images, and an \"EGL Error (0x3009)\" line on the way is harmless. A GPU given to the sandbox is used by\n  Cycles when the scene asks for it (CUDA, HIP, oneAPI: their runtimes come from the system).\n- **Python.** Blender's own Python 3.13 with numpy; it ignores PYTHONPATH (`--python-use-system-env` would read it).\n  `pip` inside Blender would write into the read-only tree: keep extra packages in a folder of yours and add it to\n  `sys.path` in the script.\n- **Offline.** `blender` always runs with `--offline-mode` (no extension repositories, no remote asset libraries);\n  `--online-mode` is refused. Blender has no telemetry and no update check. Preferences and caches go to\n  `~/.config/blender` and `~/.cache` (HOME is writable).\n- Frames to a video, images to other formats: `ffmpeg`, `magick` of the toolchain `art`.\n",
+      "mode": "644"
+    },
+    {
+      "write": "NOTICE.txt",
+      "text": "The toolchain art-blender of sandbox-ai-mcp: Blender 5.3.1 for Linux x86_64 as blender.org publishes it\n(https://download.blender.org/release/Blender5.3/blender-5.3.1-linux-x64.tar.xz, SHA-256 in the entry's \"sources\",\nequal to blender.org's blender-5.3.1.sha256), unchanged, in blender/.\n\nBlender is GPL-2.0-or-later (blender/copyright.txt); the libraries it ships in blender/lib and blender/5.3/python\nare under their own licences, listed with their texts in blender/license/. Blender's source code:\nhttps://download.blender.org/source/blender-5.3.1.tar.xz and https://projects.blender.org/blender/blender (tag v5.3.1).\nOur own files: bin/blender, bin/art-blender-help (wrappers), README.md, this file.\n",
+      "mode": "644"
+    }
+  ],
+  "smoke": [
+    {
+      "run": "blender --version",
+      "expect": "Blender 5.3.1"
+    },
+    {
+      "files": {
+        "scene.py": "import bpy, os, sys\nengine, out = sys.argv[sys.argv.index(\"--\") + 1:][:2]\nout = os.path.abspath(out)\nbpy.ops.wm.read_factory_settings(use_empty=True)\nscene = bpy.context.scene\nbpy.ops.mesh.primitive_monkey_add()\nmat = bpy.data.materials.new(\"red\")\nmat.diffuse_color = (0.8, 0.1, 0.1, 1)\nbpy.context.object.data.materials.append(mat)\nbpy.ops.object.light_add(type=\"SUN\", location=(3, -3, 5))\nbpy.ops.object.camera_add(location=(0, -4, 0.5), rotation=(1.48, 0, 0))\nscene.camera = bpy.context.object\nscene.render.engine = engine\nif engine == \"CYCLES\":\n    scene.cycles.device, scene.cycles.samples = \"CPU\", 8\nscene.render.resolution_x, scene.render.resolution_y = 160, 120\nscene.render.filepath = out\nbpy.ops.render.render(write_still=True)\npixels = bpy.data.images.load(out).pixels[:]\nprint(\"RENDERED\", engine, os.path.getsize(out) > 0, len(set(round(v, 2) for v in pixels[0::4])) > 1)\n"
+      },
+      "run": "blender -b --factory-startup --python scene.py -- CYCLES cycles.png 2>&1 | grep RENDERED",
+      "expect": "RENDERED CYCLES True True"
+    },
+    {
+      "files": {
+        "scene.py": "import bpy, os, sys\nengine, out = sys.argv[sys.argv.index(\"--\") + 1:][:2]\nout = os.path.abspath(out)\nbpy.ops.wm.read_factory_settings(use_empty=True)\nscene = bpy.context.scene\nbpy.ops.mesh.primitive_monkey_add()\nmat = bpy.data.materials.new(\"red\")\nmat.diffuse_color = (0.8, 0.1, 0.1, 1)\nbpy.context.object.data.materials.append(mat)\nbpy.ops.object.light_add(type=\"SUN\", location=(3, -3, 5))\nbpy.ops.object.camera_add(location=(0, -4, 0.5), rotation=(1.48, 0, 0))\nscene.camera = bpy.context.object\nscene.render.engine = engine\nif engine == \"CYCLES\":\n    scene.cycles.device, scene.cycles.samples = \"CPU\", 8\nscene.render.resolution_x, scene.render.resolution_y = 160, 120\nscene.render.filepath = out\nbpy.ops.render.render(write_still=True)\npixels = bpy.data.images.load(out).pixels[:]\nprint(\"RENDERED\", engine, os.path.getsize(out) > 0, len(set(round(v, 2) for v in pixels[0::4])) > 1)\n"
+      },
+      "run": "blender -b --factory-startup --python scene.py -- BLENDER_EEVEE eevee.png 2>&1 | grep RENDERED",
+      "expect": "RENDERED BLENDER_EEVEE True True"
+    },
+    {
+      "run": "blender --online-mode -b; echo \"exit $?\"",
+      "expect": "switched off"
+    }
+  ],
+  "smoke_apt": [
+    "libx11-6",
+    "libxext6",
+    "libxfixes3",
+    "libxi6",
+    "libxrender1",
+    "libxkbcommon0",
+    "libsm6",
+    "libice6",
+    "libgl1",
+    "libegl1",
+    "libegl-mesa0",
+    "libgl1-mesa-dri"
+  ],
+  "notes": "x86_64 only: download.blender.org has Linux builds for x86_64 alone (macOS and Windows for ARM). The SHA-256 is the one blender.org lists in blender-5.3.1.sha256 (unsigned; fetched over https from download.blender.org). Needs four libraries beyond what sandbox-ai's toolchains.OWN_IMAGE names today - libXi, libXrender (Blender's X11 window system, linked though unused in background mode) and libSM, libICE (USD's libusd_ms.so) -: every agent image installs them (libxi6, libxrender1 in its GUI base; libsm6, libice6 through libxt6), OWN_IMAGE has to name them before a Podman start takes this toolchain. Not checked at a start (optional): OpenImageDenoise's CUDA, HIP and SYCL devices and Level Zero (a GPU's runtimes), MaterialX's GLSL renderer (libXt, libGLX, libOpenGL), Python's curses and uuid modules."
+}

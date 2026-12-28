@@ -80,7 +80,7 @@ jobs:
         # Every recipe's ID (scripts/toolchain.py ids; tests/test_toolchains.py holds this list to it).
         toolchain: [go, go@1.26, python, python@3.13, python@3.12, python@3.11, jdk, jdk@17, jdk@11, zig, cc, node,
                     node@24, node@22, dotnet, rust, rust@1.98, rust@1.97, pyside6, pyside6@6.11,
-                    qt, qt@6.11]
+                    qt, qt@6.11, art, art-blender]
         arch: [x86_64, aarch64]
         include:
           - arch: x86_64
@@ -88,7 +88,8 @@ jobs:
           - arch: aarch64
             runner: ubuntu-24.04-arm
         # A recipe that is not for an architecture (its "arches"; tests/test_toolchains.py holds this list to them).
-        # Qt's own builds for aarch64 need glibc 2.38, sandbox-ai's images have 2.36.
+        # Qt's own builds for aarch64 need glibc 2.38, sandbox-ai's images have 2.36; blender.org builds Linux for
+        # x86_64 alone.
         exclude:
           - toolchain: pyside6
             arch: aarch64
@@ -97,6 +98,8 @@ jobs:
           - toolchain: qt
             arch: aarch64
           - toolchain: qt@6.11
+            arch: aarch64
+          - toolchain: art-blender
             arch: aarch64
     runs-on: ${{ matrix.runner }}
     env:

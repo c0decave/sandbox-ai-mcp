@@ -30,6 +30,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parent.parent
 CHECKOUT = os.environ.get("SANDBOX_AI_CHECKOUT")
 TODAY = datetime.date(2026, 11, 22)
+RECIPES_DAY = datetime.date(2026, 12, 28)  # what the recipes of this repository are held to (the newest pins: art)
 
 
 def load(name):
@@ -130,7 +131,7 @@ class Recipes(unittest.TestCase):
         self.assertEqual(tc.versions_problems(), [])
         for name in names:
             recipe = tc.load(name)
-            self.assertEqual(tc.problems_of(recipe, TODAY), [], name)
+            self.assertEqual(tc.problems_of(recipe, RECIPES_DAY), [], name)
             if tc.is_local(recipe):  # (built on the user's machine: nothing of it is built or run here)
                 continue
             self.assertTrue(recipe.get("smoke"), f"{name}: no smoke test")
@@ -1567,6 +1568,150 @@ class SmokeImage(unittest.TestCase):
             self.assertEqual(smoke.smoke_image(Path(tmp) / "b", run)[0], smoke.SMOKE_IMAGE)
         self.assertEqual([command[command.index("-t") + 1] for command in seen],
                          ["localhost/sandbox-ai-toolchain-smoke-qt:latest", smoke.SMOKE_IMAGE])
+
+
+class Art(unittest.TestCase):
+    """The toolchains art (ImageMagick, FFmpeg, VTracer, potracer, CairoSVG and Python imaging, x86_64 and aarch64) and
+    art-blender (Blender, x86_64 only: blender.org builds Linux for nothing else). Their wrappers, run here with
+    stand-ins for the programs they start."""
+
+    def setUp(self):
+        self.art, self.blender = tc.load("art"), tc.load("art-blender")
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp)
+
+    def writes(self, recipe):
+        return {step["write"]: step["text"] for step in recipe["build"] if "write" in step}
+
+    def links(self, recipe):
+        return {step["link"]: step["to"] for step in recipe["build"] if "link" in step}
+
+    def stand_in(self, path):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text('#!/bin/sh\necho "$0"\nfor a in "$@"; do echo "arg:$a"; done\n'
+                        'echo "LD_LIBRARY_PATH=${LD_LIBRARY_PATH-unset} FONTCONFIG_PATH=${FONTCONFIG_PATH-unset} '
+                        'PYTHONPATH=${PYTHONPATH-unset}"\n')
+        path.chmod(0o755)
+
+    def install(self, recipe, path):
+        target = self.tmp / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(self.writes(recipe)[path].replace("{prefix}", str(self.tmp)))
+        target.chmod(0o755)
+        return target
+
+    def run_sh(self, path, *args, env=None):
+        environment = {"PATH": f"{self.tmp}/fake:/usr/bin:/bin", "HOME": str(self.tmp / "home"), **(env or {})}
+        return subprocess.run(["/bin/sh", str(path), *args], capture_output=True, text=True, env=environment,
+                              timeout=60)
+
+    def test_what_each_offers_and_nothing_that_reaches_a_host_by_itself(self):
+        art, blender = self.art, self.blender
+        self.assertEqual(sorted(art["commands"]), ["art-help", "cairosvg", "compare", "composite", "convert", "ffmpeg",
+                                                   "ffprobe", "identify", "magick", "mogrify", "montage", "potracer",
+                                                   "vtracer"])
+        self.assertEqual(sorted(blender["commands"]), ["art-blender-help", "blender"])
+        for recipe in (art, blender):
+            self.assertEqual((recipe["hosts"], recipe["allow"], recipe["caches"]), ([], [], {}))
+            self.assertEqual(tc.problems_of(recipe, RECIPES_DAY), [])
+            self.assertGreaterEqual(len(recipe["smoke"]), 4)
+        # the Python packages are CPython 3.14's: the toolchain python comes with art; PYTHONPATH is one folder of its
+        # own tree (sandbox-ai takes it only so)
+        self.assertEqual((art["requires"], art["env"]), (["python"], {"PYTHONPATH": "{prefix}/python"}))
+        self.assertEqual(art["arches"], ["x86_64", "aarch64"])
+        self.assertEqual((blender["requires"], blender["env"], blender["arches"]), ([], {}, ["x86_64"]))
+        self.assertIn("x86_64 only", blender["description"])
+        # every library named is one sandbox-ai's agent images install (Blender's four beyond OWN_IMAGE: notes)
+        self.assertEqual(art["needs"], {"glibc": "2.29", "libraries": ["libgcc_s.so.1", "libstdc++.so.6",
+                                                                       "libz.so.1"]})
+        self.assertLessEqual(len(blender["needs"]["libraries"]), 32)
+        for library in ("libXi.so.6", "libXrender.so.1", "libSM.so.6", "libICE.so.6"):
+            self.assertIn(library, blender["needs"]["libraries"])
+            self.assertIn(library.split(".")[0][3:], blender["notes"])
+
+    def test_every_download_is_pinned_and_the_version_the_texts_say(self):
+        for recipe in (self.art, self.blender):
+            fetches = {step["fetch"]: step for step in recipe["build"] if "fetch" in step}
+            for name, step in fetches.items():
+                for arch in recipe["arches"]:
+                    url = tc.substituted(str(tc.for_arch(step["url"], arch, name)), recipe, arch)
+                    self.assertTrue(url.startswith("https://"), url)
+                    self.assertRegex(str(tc.for_arch(step["sha256"], arch, name)), "^[0-9a-f]{64}$")
+        art = {name: {arch: tc.substituted(str(tc.for_arch(step["url"], arch, name)), self.art, arch)
+                      for arch in self.art["arches"]}
+               for name, step in ((step["fetch"], step) for step in self.art["build"] if "fetch" in step)}
+        self.assertTrue(art["ffmpeg.tar.xz"]["aarch64"].endswith(
+            "/autobuild-2026-11-30-12-45/ffmpeg-n9.1-7-gb19b76de55-linuxarm64-gpl-9.1.tar.xz"))
+        self.assertTrue(art["imagemagick.tar.xz"]["x86_64"].endswith(
+            "/7.1.2-38/ImageMagick-7.1.2-38-portable-Q16-HDRI-linux-x64.tar.xz"))
+        self.assertTrue(art["vtracer.tar.gz"]["aarch64"].endswith("/1.0.0/vtracer-aarch64-unknown-linux-musl.tar.gz"))
+        for wheel, version in (("numpy", "2.5.5"), ("pillow", "13.0.0"), ("opencv_python_headless", "5.1.0.95"),
+                               ("cairosvg", "2.9.1"), ("vtracer", "1.0.0"), ("potracer", "0.0.4")):
+            for arch in self.art["arches"]:
+                self.assertIn(f"/{wheel}-{version}-", art[f"{wheel}.whl"][arch])
+                if "none-any" not in art[f"{wheel}.whl"][arch]:
+                    self.assertIn(arch, art[f"{wheel}.whl"][arch])
+        for text in ("ImageMagick 7.1.2-38", "FFmpeg 9.1", "VTracer 1.0.0", "CairoSVG 2.9.1", "numpy 2.5.5",
+                     "Pillow 13.0.0", "OpenCV 5.1"):
+            self.assertIn(text, self.art["description"])
+        self.assertEqual([step["url"] for step in self.blender["build"] if "fetch" in step],
+                         ["https://download.blender.org/release/Blender5.3/blender-5.3.1-linux-x64.tar.xz"])
+        self.assertIn("Blender 5.3.1", self.blender["description"])
+        # only GCC's OpenMP runtime is taken of the scikit-learn wheel, for ImageMagick, beside it
+        unpack = next(step for step in self.art["build"] if step.get("unpack") == "scikit_learn.whl")
+        self.assertEqual((unpack["to"], unpack["only"]), ("imagemagick/lib", ["libgomp-{gomp}.so.1.0.0"]))
+
+    def test_magick_and_its_tools_find_their_openmp_runtime_and_the_systems_fonts(self):
+        self.stand_in(self.tmp / "imagemagick/bin/magick")
+        wrapper = self.install(self.art, "bin/magick")
+        for name, target in self.links(self.art).items():
+            if target == "magick":
+                (self.tmp / name).symlink_to(target)
+        done = self.run_sh(wrapper, "in.png", "-resize", "50%", "out.jpg")
+        self.assertEqual(done.stdout.splitlines()[1:5], ["arg:in.png", "arg:-resize", "arg:50%", "arg:out.jpg"])
+        self.assertIn(f"LD_LIBRARY_PATH={self.tmp}/imagemagick/lib ", done.stdout)
+        self.assertIn("FONTCONFIG_PATH=/etc/fonts" if Path("/etc/fonts").is_dir() else "FONTCONFIG_PATH=unset",
+                      done.stdout)
+        # identify, mogrify ... are `magick TOOL`; convert is magick itself (IMv7)
+        self.assertEqual(self.run_sh(self.tmp / "bin/identify", "a.png").stdout.splitlines()[1:3],
+                         ["arg:identify", "arg:a.png"])
+        self.assertEqual(self.run_sh(self.tmp / "bin/convert", "a.png", "b.jpg").stdout.splitlines()[1:3],
+                         ["arg:a.png", "arg:b.jpg"])
+        # a fontconfig the caller set is kept; an LD_LIBRARY_PATH of the caller follows ours
+        kept = self.run_sh(wrapper, env={"FONTCONFIG_FILE": "/x/fonts.conf", "LD_LIBRARY_PATH": "/x"}).stdout
+        self.assertIn(f"LD_LIBRARY_PATH={self.tmp}/imagemagick/lib:/x FONTCONFIG_PATH=unset", kept)
+        self.assertEqual(sorted(name for name, target in self.links(self.art).items() if target == "magick"),
+                         ["bin/compare", "bin/composite", "bin/convert", "bin/identify", "bin/mogrify", "bin/montage"])
+
+    def test_the_python_commands_use_this_trees_packages(self):
+        fake = self.tmp / "fake/python3"
+        self.stand_in(fake)
+        for name in ("bin/cairosvg", "bin/potracer"):
+            done = self.run_sh(self.install(self.art, name), "x.svg", env={"PYTHONPATH": "/mine"})
+            self.assertIn(f"PYTHONPATH={self.tmp}/python:/mine", done.stdout)
+            self.assertIn("arg:-s", done.stdout)  # no user site folder
+            self.assertIn("arg:x.svg", done.stdout)
+        self.assertIn(f"arg:{self.tmp}/libexec/potracer.py", self.run_sh(self.tmp / "bin/potracer").stdout)
+        script = self.writes(self.art)["libexec/potracer.py"]
+        compile(script, "potracer.py", "exec")
+        self.assertIn("import potrace", script)
+
+    def test_blender_is_always_offline(self):
+        self.stand_in(self.tmp / "blender/blender")
+        wrapper = self.install(self.blender, "bin/blender")
+        done = self.run_sh(wrapper, "-b", "--python", "x.py")
+        self.assertEqual(done.stdout.splitlines()[:5], [f"{self.tmp}/blender/blender", "arg:--offline-mode", "arg:-b",
+                                                        "arg:--python", "arg:x.py"])
+        refused = self.run_sh(wrapper, "-b", "--online-mode")
+        self.assertEqual((refused.returncode, refused.stdout), (2, ""))
+        self.assertIn("--online-mode is switched off", refused.stderr)
+        self.assertEqual(self.blender["build"][1], {"unpack": "blender.tar.xz", "to": "blender", "strip": 1})
+
+    def test_the_help_commands_print_the_readme(self):
+        for recipe, command in ((self.art, "bin/art-help"), (self.blender, "bin/art-blender-help")):
+            (self.tmp / "README.md").write_text(self.writes(recipe)["README.md"])
+            done = self.run_sh(self.install(recipe, command))
+            self.assertTrue(done.stdout.startswith(f"# Toolchain {recipe['name']} (sandbox-ai-mcp)"), done.stdout[:80])
 
 
 if __name__ == "__main__":

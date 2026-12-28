@@ -689,6 +689,9 @@ The Android SDK (`android-sdk`, and `android-sdk@36`, `@35`) is the exception: G
 on, so nothing of it is built, fetched or published here - `toolchains.json` holds its signed **recipe** (URLs, sizes,
 hashes), and `sandbox-ai toolchain add android-sdk` fetches the files from Google on the user's machine once they
 accepted that license.
+`art` and `art-blender` are for graphics work without a display: ImageMagick, FFmpeg, VTracer, potracer, CairoSVG and
+numpy, Pillow and OpenCV for the toolchain python (x86_64 and aarch64), and Blender with Cycles and EEVEE (x86_64 only);
+`art-help` and `art-blender-help` print how to use them.
 [docs/TOOLCHAINS.md](docs/TOOLCHAINS.md) has the recipes' format, the table of what each needs, what is not here
 yet and why, and the signing steps.
 
